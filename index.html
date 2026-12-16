@@ -153,6 +153,21 @@ input:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 .who .btn{height:40px;padding:0 14px;font-size:14px}
 .sync{position:absolute;top:calc(env(safe-area-inset-top,0px) + 6px);right:18px;width:8px;height:8px;border-radius:50%;background:#4FC184;box-shadow:0 0 8px #4FC184;z-index:5}
 .sync.off{background:#E8A23A;box-shadow:0 0 8px #E8A23A}
+#settings .card label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:0 0 6px 4px}
+.mail{margin:-2px 0 14px!important;color:var(--ink)!important;font-weight:600;overflow-wrap:anywhere}
+details{border-top:1px solid light-dark(rgba(31,26,46,.08),rgba(255,255,255,.08));margin-top:14px;padding-top:4px}
+summary{list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:44px;font-weight:600;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:0 6px 4px;transition:transform .2s}
+details[open] summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+.stack{display:grid;gap:10px;padding:6px 0 4px}
+.msg{min-height:1.2em;margin:0!important;font-size:14px;font-weight:600}
+.msg.ok{color:#2E8B57}.msg.ko{color:#C23E4A}
+details.danger summary{color:#C23E4A}
+.btn.danger{background:#D94C55;color:#fff}
+.members{margin:14px 0 0!important}
+.card .row2{display:flex;gap:8px}.card .row2 input{flex:1}
+.card .row2 .btn{height:50px;padding:0 16px;font-size:14px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -185,6 +200,40 @@ input:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
   </main>
   <section id="settings" hidden aria-labelledby="stitle">
     <div class="shead"><button class="nav-btn" id="sback" aria-label="Retour à l'agenda"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="stitle">Réglages</h1><span></span></div>
+    <div class="card" id="acct">
+      <h2>Mon compte</h2>
+      <p class="mail" id="acctMail"></p>
+      <label for="dn">Prénom affiché</label>
+      <form class="row2" id="fName"><input id="dn" autocomplete="given-name" maxlength="40"><button class="btn ghost">Enregistrer</button></form>
+      <p class="msg" id="mName"></p>
+      <details><summary>Changer d'adresse e-mail</summary>
+        <form class="stack" id="fEmail">
+          <input id="ne" type="email" inputmode="email" autocomplete="email" placeholder="Nouvelle adresse" aria-label="Nouvelle adresse e-mail" required>
+          <input id="pe" type="password" autocomplete="current-password" placeholder="Mot de passe actuel" aria-label="Mot de passe actuel" required>
+          <button class="btn">Envoyer le lien de confirmation</button>
+          <p class="msg" id="mEmail"></p>
+        </form>
+      </details>
+      <details><summary>Changer de mot de passe</summary>
+        <form class="stack" id="fPw">
+          <input class="un" type="email" autocomplete="username" hidden>
+          <input id="p0" type="password" autocomplete="current-password" placeholder="Mot de passe actuel" aria-label="Mot de passe actuel" required>
+          <input id="p1" type="password" autocomplete="new-password" placeholder="Nouveau (6 caractères min.)" aria-label="Nouveau mot de passe" minlength="6" required>
+          <input id="p2" type="password" autocomplete="new-password" placeholder="Confirmer le nouveau" aria-label="Confirmer le nouveau mot de passe" required>
+          <button class="btn">Modifier le mot de passe</button>
+          <p class="msg" id="mPw"></p>
+        </form>
+      </details>
+      <details class="danger"><summary>Supprimer mon compte</summary>
+        <form class="stack" id="fDel">
+          <p>Ton compte sera supprimé et tu quitteras le foyer. Les activités notées restent visibles pour l'autre parent.</p>
+          <input id="pd" type="password" autocomplete="current-password" placeholder="Mot de passe actuel" aria-label="Mot de passe actuel" required>
+          <button class="btn danger">Supprimer définitivement</button>
+          <p class="msg" id="mDel"></p>
+        </form>
+      </details>
+      <div class="who"><span></span><button class="btn ghost" id="logout">Se déconnecter</button></div>
+    </div>
     <div class="card">
       <h2>Apparence</h2>
       <p>Auto suit le réglage de l'appareil.</p>
@@ -198,7 +247,7 @@ input:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
       <h2>Notre foyer</h2>
       <p>Partagez ce code pour que l'autre parent rejoigne le même agenda.</p>
       <div class="code"><output id="famCode">–</output><button class="btn ghost" id="copyCode">Copier</button></div>
-      <div class="who"><span id="whoami"></span><button class="btn ghost" id="logout">Se déconnecter</button></div>
+      <p class="members" id="members"></p>
     </div>
   </section>
   <nav class="menu" aria-label="Menu principal">
@@ -216,8 +265,8 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 </script>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-import {initializeFirestore,persistentLocalCache,persistentSingleTabManager,doc,getDoc,setDoc,updateDoc,collection,query,where,onSnapshot,writeBatch,arrayUnion,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut,updateProfile,updatePassword,verifyBeforeUpdateEmail,reauthenticateWithCredential,EmailAuthProvider,deleteUser} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import {initializeFirestore,persistentLocalCache,persistentSingleTabManager,doc,getDoc,setDoc,updateDoc,collection,query,where,onSnapshot,writeBatch,arrayUnion,arrayRemove,deleteField,deleteDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
 const fb=initializeApp({
   apiKey:'AIzaSyCOh_qyb7P1dwasVf5YLj50tDScmT6X_XI',
@@ -515,7 +564,7 @@ $('#mode').addEventListener('keydown',e=>{
 function showSettings(on){
   if(focus)close();
   $('#settings').hidden=!on;$('header').hidden=on;scroller.hidden=on;
-  if(!on){render();scrollToNow()}
+  if(!on){render();scrollToNow()}else{fillFamily();document.querySelectorAll('#settings .msg').forEach(m=>m.textContent='')}
   document.querySelector('.menu [data-v="Réglages"]').classList.toggle('act',on);
 }
 $('#sback').onclick=()=>showSettings(false);
@@ -612,9 +661,60 @@ function showCreated(){
 }
 
 function fillFamily(){
+  const u=auth.currentUser;
   $('#famCode').textContent=hid||'–';
-  $('#whoami').textContent=auth.currentUser?.email||'';
+  $('#acctMail').textContent=u?.email||'';
+  document.querySelectorAll('#settings .un').forEach(i=>i.value=u?.email||'');
+  $('#dn').value=u?.displayName||'';
+  if(!hid)return;
+  getDoc(doc(fs,'households',hid)).then(d=>{
+    if(!d.exists())return;
+    const {members=[],names={}}=d.data();
+    // Keep the household's name list in step with this profile.
+    if(u?.displayName&&names[u.uid]!==u.displayName)updateDoc(d.ref,{['names.'+u.uid]:u.displayName}).catch(()=>{});
+    const list=members.map(m=>m===u?.uid?(u.displayName||'Moi')+' (moi)':(names[m]||'Parent sans prénom'));
+    $('#members').textContent=(members.length>1?'Membres : ':'Membre : ')+list.join(', ')+(members.length<2?'. En attente de l\'autre parent.':'');
+  }).catch(()=>{});
 }
+
+// ---------- Account ----------
+const say=(id,t,ok)=>{const m=$(id);m.textContent=t;m.className='msg '+(ok?'ok':'ko')};
+const reauth=pw=>reauthenticateWithCredential(auth.currentUser,EmailAuthProvider.credential(auth.currentUser.email,pw));
+const ACC_ERR={'auth/invalid-credential':'Mot de passe actuel incorrect.','auth/wrong-password':'Mot de passe actuel incorrect.','auth/email-already-in-use':'Cette adresse est déjà utilisée.','auth/invalid-email':'Adresse e-mail invalide.','auth/weak-password':'Nouveau mot de passe trop court (6 caractères minimum).','auth/requires-recent-login':'Reconnecte-toi puis réessaie.','auth/network-request-failed':'Pas de connexion réseau.','auth/too-many-requests':'Trop de tentatives, réessaie dans un moment.'};
+const accErr=e=>ACC_ERR[e.code]||('Erreur : '+(e.code||e.message));
+const form=(id,fn)=>{const f=$(id);f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');b.disabled=true;try{await fn(f)}finally{b.disabled=false}}};
+
+form('#fName',async()=>{
+  const n=$('#dn').value.trim();
+  try{
+    await updateProfile(auth.currentUser,{displayName:n||null});
+    if(hid)await updateDoc(doc(fs,'households',hid),{['names.'+auth.currentUser.uid]:n||deleteField()});
+    say('#mName','Prénom enregistré.',true);fillFamily();
+  }catch(e){say('#mName',accErr(e))}
+});
+form('#fEmail',async f=>{
+  const ne=$('#ne').value.trim();
+  if(ne===auth.currentUser.email)return say('#mEmail','C\'est déjà ton adresse actuelle.');
+  try{await reauth($('#pe').value);await verifyBeforeUpdateEmail(auth.currentUser,ne);f.reset();
+    say('#mEmail',`Lien envoyé à ${ne}. L'adresse changera dès que tu l'auras confirmé.`,true)}
+  catch(e){say('#mEmail',accErr(e))}
+});
+form('#fPw',async f=>{
+  if($('#p1').value!==$('#p2').value)return say('#mPw','Les deux nouveaux mots de passe ne correspondent pas.');
+  if($('#p1').value.length<6)return say('#mPw','Nouveau mot de passe trop court (6 caractères minimum).');
+  try{await reauth($('#p0').value);await updatePassword(auth.currentUser,$('#p1').value);f.reset();say('#mPw','Mot de passe modifié.',true)}
+  catch(e){say('#mPw',accErr(e))}
+});
+form('#fDel',async()=>{
+  const u=auth.currentUser;
+  try{
+    await reauth($('#pd').value);
+    if(hid)await updateDoc(doc(fs,'households',hid),{members:arrayRemove(u.uid),['names.'+u.uid]:deleteField()}).catch(()=>{});
+    await deleteDoc(doc(fs,'users',u.uid)).catch(()=>{});
+    if(unsub)unsub();unsub=null;hid=null;showSettings(false);
+    await deleteUser(u);
+  }catch(e){say('#mDel',accErr(e))}
+});
 $('#copyCode').onclick=async()=>{try{await navigator.clipboard.writeText(hid);toast('Code copié',false)}catch(e){toast('Copie impossible : sélectionne le code',false)}};
 $('#logout').onclick=async()=>{if(unsub)unsub();unsub=null;hid=null;for(const k in cache)delete cache[k];history.length=0;showSettings(false);await signOut(auth)};
 
