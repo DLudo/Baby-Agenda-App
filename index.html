@@ -241,6 +241,10 @@ details.tbl table{width:100%;border-collapse:collapse;font-size:13px;margin-top:
 details.tbl th,details.tbl td{padding:6px 4px;text-align:right;border-bottom:1px solid light-dark(rgba(31,26,46,.08),rgba(255,255,255,.08))}
 details.tbl th:first-child,details.tbl td:first-child{text-align:left}
 .seg.ghost{opacity:.3;box-shadow:none}
+details.diag{width:100%;max-width:360px;border:0;margin:0;color:var(--muted);font-size:13px;text-align:left}
+details.diag summary{justify-content:center;min-height:36px;font-weight:600}
+details.diag summary::after{display:none}
+details.diag pre{white-space:pre-wrap;word-break:break-all;font-size:11px;max-height:220px;overflow:auto;background:var(--glass2);border-radius:12px;padding:10px;user-select:text;-webkit-user-select:text}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -365,14 +369,19 @@ details.tbl th:first-child,details.tbl td:first-child{text-align:left}
 </div>
 
 <script>
+// Small diagnostics journal (last 40 events), shown on the sign-in screen to help debug a device.
+window.diag=function(m){try{const L=JSON.parse(localStorage.getItem('agenda-diag')||'[]');L.push(new Date().toISOString().slice(5,19)+' '+String(m).slice(0,240));localStorage.setItem('agenda-diag',JSON.stringify(L.slice(-40)))}catch(e){}};
+addEventListener('error',e=>diag('error: '+(e.message||e.type)));
+addEventListener('unhandledrejection',e=>diag('rejection: '+((e.reason&&(e.reason.code||e.reason.message))||e.reason)));
+diag('load '+(navigator.standalone?'app':'safari')+' '+navigator.userAgent.replace(/^.*?\(|\).*$/g,'').slice(0,60));
 // If the app modules cannot load (first launch offline, blocked CDN), say so instead of a blank screen.
 setTimeout(()=>{if(!window.__booted){const g=document.getElementById('gate');if(g)g.innerHTML='<p class="lead">Impossible de charger l\'app. Vérifie la connexion puis relance-la.</p>'}},12000);
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 </script>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut,updateProfile,updatePassword,verifyBeforeUpdateEmail,reauthenticateWithCredential,EmailAuthProvider,deleteUser} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-import {initializeFirestore,persistentLocalCache,persistentSingleTabManager,doc,getDoc,getDocs,setDoc,updateDoc,collection,query,where,onSnapshot,writeBatch,arrayUnion,arrayRemove,deleteField,deleteDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+import {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,inMemoryPersistence,onIdTokenChanged,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut,updateProfile,updatePassword,verifyBeforeUpdateEmail,reauthenticateWithCredential,EmailAuthProvider,deleteUser} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,memoryLocalCache,doc,getDoc,getDocs,setDoc,updateDoc,collection,query,where,onSnapshot,writeBatch,arrayUnion,arrayRemove,deleteField,deleteDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
 const fb=initializeApp({
   apiKey:'AIzaSyCOh_qyb7P1dwasVf5YLj50tDScmT6X_XI',
@@ -382,10 +391,15 @@ const fb=initializeApp({
   messagingSenderId:'15272512239',
   appId:'1:15272512239:web:666360f064b28f571a691a'
 });
-const auth=getAuth(fb);
+// Auth: IndexedDB first, then localStorage, then memory, so a Safari with broken storage still signs in.
+const auth=initializeAuth(fb,{persistence:[indexedDBLocalPersistence,browserLocalPersistence,inMemoryPersistence]});
+// Firestore offline cache only where IndexedDB really works; several tabs or the app plus Safari can share it.
+const idbOk=await new Promise(res=>{try{const q=indexedDB.open('agenda-idb-test');q.onsuccess=()=>{q.result.close();res(true)};q.onerror=()=>res(false);setTimeout(()=>res(false),1500)}catch(e){res(false)}});
 let fs;
-try{fs=initializeFirestore(fb,{localCache:persistentLocalCache({tabManager:persistentSingleTabManager()})})}
-catch(e){fs=initializeFirestore(fb,{})}
+try{fs=initializeFirestore(fb,{localCache:idbOk?persistentLocalCache({tabManager:persistentMultipleTabManager()}):memoryLocalCache()})}
+catch(e){diag('firestore init: '+(e.code||e.message));fs=initializeFirestore(fb,{localCache:memoryLocalCache()})}
+diag('idb '+idbOk);
+onIdTokenChanged(auth,u=>diag('token '+(u?'user '+u.uid.slice(0,6):'none')),e=>diag('token error '+(e.code||e.message)));
 window.__booted=true;
 {
 const ICON={
@@ -922,10 +936,13 @@ function showAuth(){
     <button class="btn" id="signin" type="submit">Se connecter</button>
     <button class="btn ghost" id="signup" type="button">Créer un compte</button>
     <button class="or" id="reset" type="button">Mot de passe oublié ?</button>
-  </form>`);
+  </form>
+  <details class="diag"><summary>Infos de diagnostic</summary><pre id="diagTxt"></pre><button class="btn ghost" id="diagCopy" type="button">Copier</button></details>`);
+  try{$('#diagTxt').textContent=JSON.parse(localStorage.getItem('agenda-diag')||'[]').join('\n')}catch(e){}
+  $('#diagCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#diagTxt').textContent);$('#diagCopy').textContent='Copié ✓'}catch(e){}};
   const em=$('#em'), pw=$('#pw'), er=$('#aerr');
   const run=async fn=>{er.textContent='';gate.querySelectorAll('button').forEach(b=>b.disabled=true);
-    try{await fn(auth,em.value.trim(),pw.value)}catch(e){er.textContent=errMsg(e)}
+    try{await fn(auth,em.value.trim(),pw.value);diag('signin ok')}catch(e){diag('signin '+(e.code||e.message));er.textContent=errMsg(e)}
     gate.querySelectorAll('button').forEach(b=>b.disabled=false)};
   $('#authForm').onsubmit=e=>{e.preventDefault();run(signInWithEmailAndPassword)};
   $('#signup').onclick=()=>run(createUserWithEmailAndPassword);
@@ -1037,12 +1054,13 @@ $('#copyCode').onclick=async()=>{const b=$('#copyCode');try{await navigator.clip
 $('#logout').onclick=async()=>{if(unsub)unsub();unsub=null;if(unsubHome)unsubHome();unsubHome=null;baby={};hid=null;for(const k in cache)delete cache[k];history.length=0;showSettings(false);await signOut(auth)};
 
 onAuthStateChanged(auth,async user=>{
+  diag('auth '+(user?'user '+user.uid.slice(0,6):'none'));
   if(!user){hid=null;showAuth();return}
   lock(`${MASCOT}<p class="lead">Ouverture de l'agenda…</p>`);
   try{
     const u=await getDoc(doc(fs,'users',user.uid));
     hid=u.exists()?u.data().household:null;
-  }catch(e){hid=null;lock(`${MASCOT}<p class="lead">Connexion à la base impossible (${esc(e.code||e.message)}). Vérifie le réseau puis relance l'app.</p>`);return}
+  }catch(e){diag('users doc: '+(e.code||e.message));hid=null;lock(`${MASCOT}<p class="lead">Connexion à la base impossible (${esc(e.code||e.message)}). Vérifie le réseau puis relance l'app.</p>`);return}
   if(!hid){showHousehold();return}
   fillFamily();unlock();
 });
