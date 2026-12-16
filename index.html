@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Agenda bébé</title>
-<meta name="claude:search" content="Prototype mobile, avec une vue Réglages pour choisir l'apparence auto, jour ou nuit, d'un agenda journalier pour bébé, inspiré d'un agenda du sommeil. Chaque heure compte quatre créneaux de quinze minutes ; un appui ouvre un menu rapide (repas, sieste, lait, coucher, lever, pleurs, somnolence) et un appui long révèle les niveaux facile ou difficile. Style apaisant crème et lavande, avec halos, dégradés doux et cartes translucides.">
+<meta name="claude:search" content="App mobile partagée entre parents (connexion et synchronisation), avec une vue Réglages pour choisir l'apparence auto, jour ou nuit, d'un agenda journalier pour bébé, inspiré d'un agenda du sommeil. Chaque heure compte quatre créneaux de quinze minutes ; un appui ouvre un menu rapide (repas, sieste, lait, coucher, lever, pleurs, somnolence) et un appui long révèle les niveaux facile ou difficile. Style apaisant crème et lavande, avec halos, dégradés doux et cartes translucides.">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -130,11 +130,36 @@ header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;
 .seg-ctl button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:6px;height:48px;border-radius:999px;font-weight:700;font-size:15px;color:var(--muted)}
 .seg-ctl button[aria-checked=true]{color:var(--ink)}
 .seg-ctl svg.i{width:18px;height:18px}
+#gate{flex:1;display:grid;align-content:center;justify-items:center;gap:18px;padding:calc(env(safe-area-inset-top,0px) + 24px) 20px 40px;text-align:center}
+#gate[hidden]{display:none}
+.app.locked>:not(#gate):not(#toast){display:none}
+#gate .mascot{width:96px;height:96px}
+#gate h1{margin:0;font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
+#gate .lead{margin:0;color:var(--muted);max-width:30ch}
+#gate form,#gate .card{width:100%;max-width:360px;display:grid;gap:10px;text-align:left}
+#gate label{font-size:13px;font-weight:600;color:var(--muted);padding-left:4px}
+input{font:inherit;font-size:16px;height:50px;padding:0 16px;border-radius:16px;border:1px solid var(--edge);background:var(--glass2);color:var(--ink);width:100%;user-select:text;-webkit-user-select:text}
+input:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.btn{height:50px;border-radius:999px;font-weight:700;font-size:16px;background:light-dark(#1F1A2E,#F3EEFB);color:light-dark(#fff,#1F1A2E);box-shadow:var(--soft)}
+.btn.ghost{background:var(--glass2);color:var(--ink);border:1px solid var(--edge)}
+.btn:disabled{opacity:.5}
+.err{min-height:1.2em;margin:0;color:#C23E4A;font-size:14px;font-weight:600}
+.or{text-align:center;color:var(--muted);font-size:13px;font-weight:600}
+.code{display:flex;gap:8px;align-items:center}
+.code output{flex:1;font:600 14px/1.3 ui-monospace,Menlo,monospace;padding:12px 14px;border-radius:14px;background:var(--glass2);border:1px solid var(--edge);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.code .btn{height:44px;padding:0 16px;font-size:14px}
+.card+.card{margin-top:14px}
+.who{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;color:var(--muted);font-size:14px}
+.who .btn{height:40px;padding:0 14px;font-size:14px}
+.sync{position:absolute;top:calc(env(safe-area-inset-top,0px) + 6px);right:18px;width:8px;height:8px;border-radius:50%;background:#4FC184;box-shadow:0 0 8px #4FC184;z-index:5}
+.sync.off{background:#E8A23A;box-shadow:0 0 8px #E8A23A}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app locked">
+  <section id="gate" aria-live="polite"><p class="lead">Chargement…</p></section>
+  <i class="sync" id="sync" title="Synchronisé"></i>
   <header>
     <button class="nav-btn" id="prev" aria-label="Jour précédent"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="title">
@@ -154,7 +179,6 @@ header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;
     </div>
     <button class="nav-btn" id="next" aria-label="Jour suivant"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   </header>
-  <div class="note" id="note" hidden><span>Journée pré-remplie à titre d'exemple</span><button id="clearSeed">Effacer</button></div>
   <main class="scroller" id="scroller">
     <div id="rows"></div>
     <div id="dial" hidden role="menu" aria-label="Actions du créneau"></div>
@@ -170,6 +194,12 @@ header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;
         <button role="radio" data-m="dark"><svg class="i" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10Z"/></svg>Nuit</button>
       </div>
     </div>
+    <div class="card" id="fam">
+      <h2>Notre foyer</h2>
+      <p>Partagez ce code pour que l'autre parent rejoigne le même agenda.</p>
+      <div class="code"><output id="famCode">–</output><button class="btn ghost" id="copyCode">Copier</button></div>
+      <div class="who"><span id="whoami"></span><button class="btn ghost" id="logout">Se déconnecter</button></div>
+    </div>
   </section>
   <nav class="menu" aria-label="Menu principal">
     <button data-v="Statistiques"><svg class="i" viewBox="0 0 24 24"><path d="M5 20v-8M12 20V5M19 20v-5"/></svg>Stats</button>
@@ -180,6 +210,28 @@ header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;
 </div>
 
 <script>
+// If the app modules cannot load (first launch offline, blocked CDN), say so instead of a blank screen.
+setTimeout(()=>{if(!window.__booted){const g=document.getElementById('gate');if(g)g.innerHTML='<p class="lead">Impossible de charger l\'app. Vérifie la connexion puis relance-la.</p>'}},12000);
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+</script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import {initializeFirestore,persistentLocalCache,persistentSingleTabManager,doc,getDoc,setDoc,updateDoc,collection,query,where,onSnapshot,writeBatch,arrayUnion,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+
+const fb=initializeApp({
+  apiKey:'AIzaSyCOh_qyb7P1dwasVf5YLj50tDScmT6X_XI',
+  authDomain:'baby-agenda-app.firebaseapp.com',
+  projectId:'baby-agenda-app',
+  storageBucket:'baby-agenda-app.firebasestorage.app',
+  messagingSenderId:'15272512239',
+  appId:'1:15272512239:web:666360f064b28f571a691a'
+});
+const auth=getAuth(fb);
+let fs;
+try{fs=initializeFirestore(fb,{localCache:persistentLocalCache({tabManager:persistentSingleTabManager()})})}
+catch(e){fs=initializeFirestore(fb,{})}
+window.__booted=true;
 {
 const ICON={
   repas:'M4 11h16a8 8 0 0 1-16 0ZM12 4v4M8 5.5l1 2.5M16 5.5l-1 2.5',
@@ -216,29 +268,50 @@ const dkey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const tlabel=i=>{const m=START*60+i*15;return `${pad(Math.floor(m/60)%24)}:${pad(m%60)}`};
 const dur=n=>{const m=n*15,h=Math.floor(m/60);return h?(m%60?`${h}h${pad(m%60)}`:`${h}h`):`${m} min`};
 
-let db={days:{},seed:null};
-try{const raw=localStorage.getItem(KEY);if(raw)db=JSON.parse(raw)}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+// Entries of the visible day, kept in sync with Firestore (households/{hid}/entries).
+const cache={};
+let hid=null, unsub=null;
+const esc=v=>String(v).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 
 // Agenda day starts at 7:00: before that, we are still on the previous day's sheet.
 function agendaToday(){const n=new Date();const d=new Date(n.getFullYear(),n.getMonth(),n.getDate());if(n.getHours()<START)d.setDate(d.getDate()-1);return d}
 let day=agendaToday();
 let focus=null, expanded=null, history=[], dragging=null;
 
-const list=()=>db.days[dkey(day)]||(db.days[dkey(day)]=[]);
+const list=()=>cache[dkey(day)]||[];
+const okEntry=e=>byId[e.type]&&(!e.sub||SUBS[e.sub])&&Number.isInteger(e.start)&&Number.isInteger(e.span)&&e.start>=0&&e.span>=1&&e.start+e.span<=SLOTS;
+
+function listen(){
+  if(unsub)unsub();
+  if(!hid)return;
+  const k=dkey(day);
+  unsub=onSnapshot(query(collection(fs,'households',hid,'entries'),where('day','==',k)),{includeMetadataChanges:true},snap=>{
+    cache[k]=snap.docs.map(d=>({id:d.id,...d.data()})).filter(okEntry).map(({id,type,sub,start,span})=>({id,type,sub:sub||null,start,span})).sort((a,b)=>a.start-b.start);
+    $('#sync').classList.toggle('off',snap.metadata.hasPendingWrites||snap.metadata.fromCache);
+    $('#sync').title=snap.metadata.hasPendingWrites?'En attente de synchronisation':snap.metadata.fromCache?'Hors ligne':'Synchronisé';
+    if(!dragging&&$('#settings').hidden)render();
+    if(focus&&focus.id&&!list().some(e=>e.id===focus.id))close();
+  },err=>toast('Synchronisation impossible : '+err.code,false));
+}
+
+// Writes the difference between the current day list and `next`, in one batch.
+function commit(k,next){
+  const prev=cache[k]||[], b=writeBatch(fs), col=collection(fs,'households',hid,'entries');
+  const nid=new Set(next.map(e=>e.id));
+  for(const e of prev)if(!nid.has(e.id))b.delete(doc(col,e.id));
+  for(const e of next){
+    const o=prev.find(x=>x.id===e.id);
+    if(!o||o.type!==e.type||o.sub!==e.sub||o.start!==e.start||o.span!==e.span)
+      b.set(doc(col,e.id),{day:k,type:e.type,sub:e.sub||null,start:e.start,span:e.span,by:auth.currentUser.uid,updatedAt:serverTimestamp()});
+  }
+  cache[k]=next.slice().sort((a,b)=>a.start-b.start);render();
+  b.commit().catch(err=>toast('Enregistrement impossible : '+err.code,false));
+}
 function nowIndex(){
   const t=agendaToday(), diff=Math.round((day-t)/864e5);
   if(diff<0)return SLOTS; if(diff>0)return -1;
   const n=new Date();let m=n.getHours()*60+n.getMinutes()+n.getSeconds()/60-START*60;if(m<0)m+=1440;
   return m/15;
-}
-
-// Sample morning, only on very first visit and only for what is already past.
-if(!db.seed&&!Object.keys(db.days).length){
-  const ni=nowIndex(), k=dkey(day);
-  const s=[['lever',0,1,null],['lait',1,2,'facile'],['somnolence',7,1,null],['sieste',8,5,'facile'],['repas',14,2,'difficile'],['pleurs',17,1,'leger'],['lait',20,2,'facile'],['sieste',24,6,'difficile']]
-    .filter(x=>x[1]+x[2]<=ni).map((x,j)=>({id:'s'+j,type:x[0],start:x[1],span:x[2],sub:x[3]}));
-  if(s.length){db.days[k]=s;db.seed=k;save()}
 }
 
 function maxSpan(start,exclude){
@@ -290,7 +363,6 @@ function render(){
   const wd=day.toLocaleDateString('fr-FR',{weekday:'long'});
   $('#dayName').textContent=diff===0?"Aujourd'hui":diff===-1?'Hier':diff===1?'Demain':wd[0].toUpperCase()+wd.slice(1);
   $('#dayDate').textContent=`${pad(day.getDate())}/${pad(day.getMonth()+1)}/${day.getFullYear()}`;
-  $('#note').hidden=db.seed!==dkey(day);
   if(focus)placeDial();
 }
 
@@ -329,26 +401,24 @@ function open(f){
 }
 function close(){focus=null;expanded=null;dial.hidden=true;render()}
 
-function snapshot(){history.push({k:dkey(day),v:JSON.stringify(list())});if(history.length>30)history.shift()}
+function snapshot(){history.push({k:dkey(day),v:list().map(e=>({...e}))});if(history.length>30)history.shift()}
 let tt;
 function toast(msg,undo=true){
   $('#toastMsg').textContent=msg;$('#undo').hidden=!undo;
   $('#toast').classList.remove('hide');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.add('hide'),3800);
 }
-function touchSeed(){if(db.seed===dkey(day))db.seed='done'}
 
 function apply(type,sub=null){
-  snapshot();touchSeed();
-  const L=list();
-  if(focus.id){const e=L.find(x=>x.id===focus.id);Object.assign(e,{type,sub,span:focus.span})}
-  else L.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),type,sub,start:focus.start,span:focus.span});
-  L.sort((a,b)=>a.start-b.start);
+  snapshot();
+  const L=list().map(e=>({...e}));
+  if(focus.id){const e=L.find(x=>x.id===focus.id);if(e)Object.assign(e,{type,sub,span:focus.span})}
+  else L.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),type,sub,start:focus.start,span:focus.span});
   const msg=`${byId[type].label}${sub?' · '+SUBS[sub].label:''} · ${tlabel(focus.start)}–${tlabel(focus.start+focus.span)}`;
-  save();close();toast(msg);
+  const k=dkey(day);focus=null;expanded=null;dial.hidden=true;commit(k,L);toast(msg);
 }
 function removeSel(){
-  snapshot();touchSeed();
-  const k=dkey(day);db.days[k]=list().filter(e=>e.id!==focus.id);save();close();toast('Activité retirée');
+  snapshot();
+  const k=dkey(day), id=focus.id;focus=null;expanded=null;dial.hidden=true;commit(k,list().filter(e=>e.id!==id));toast('Activité retirée');
 }
 
 // Slot & segment taps
@@ -424,7 +494,7 @@ const endDrag=()=>{if(!dragging)return;dragging=false;dial.classList.remove('dim
 window.addEventListener('pointerup',endDrag);window.addEventListener('pointercancel',endDrag);
 
 // Header, menu, undo
-const go=d=>{if(focus)close();day=new Date(day.getFullYear(),day.getMonth(),day.getDate()+d);render();scrollToNow()};
+const go=d=>{if(focus)close();day=new Date(day.getFullYear(),day.getMonth(),day.getDate()+d);listen();render();scrollToNow()};
 $('#prev').onclick=()=>go(-1);$('#next').onclick=()=>go(1);
 // Settings view: appearance segmented control (auto / day / night)
 const MODES=['auto','light','dark'];
@@ -445,7 +515,7 @@ $('#mode').addEventListener('keydown',e=>{
 function showSettings(on){
   if(focus)close();
   $('#settings').hidden=!on;$('header').hidden=on;scroller.hidden=on;
-  if(on)$('#note').hidden=true;else{render();scrollToNow()}
+  if(!on){render();scrollToNow()}
   document.querySelector('.menu [data-v="Réglages"]').classList.toggle('act',on);
 }
 $('#sback').onclick=()=>showSettings(false);
@@ -456,10 +526,10 @@ document.querySelectorAll('.menu button').forEach(b=>b.onclick=()=>{
 });
 $('#undo').onclick=()=>{
   const h=history.pop();if(!h)return;
-  db.days[h.k]=JSON.parse(h.v);save();if(focus)close();else render();
+  if(focus)close();
+  if(h.k===dkey(day))commit(h.k,h.v);
   $('#toast').classList.add('hide');
 };
-$('#clearSeed').onclick=()=>{snapshot();db.days[db.seed]=[];db.seed='done';save();render();toast('Exemples effacés')};
 
 function scrollToNow(){
   const ni=nowIndex(), r=rowsEl.children[Math.max(0,Math.min(23,Math.floor(ni/4)))];
@@ -467,8 +537,86 @@ function scrollToNow(){
   scroller.scrollTop=ni<0||ni>=SLOTS?0:Math.max(0,r.offsetTop-scroller.clientHeight*.3);
   scroller.style.scrollBehavior='';
 }
-render();scrollToNow();
-setInterval(()=>{if(!dragging)render()},30000);
+// ---------- Sign-in and shared household ----------
+const gate=$('#gate'), app=$('.app');
+const MASCOT=document.querySelector('header .mascot').outerHTML;
+const AUTH_ERR={'auth/invalid-credential':'E-mail ou mot de passe incorrect.','auth/invalid-email':'Adresse e-mail invalide.','auth/email-already-in-use':'Un compte existe déjà avec cet e-mail : connecte-toi.','auth/weak-password':'Mot de passe trop court (6 caractères minimum).','auth/network-request-failed':'Pas de connexion réseau.','auth/too-many-requests':'Trop de tentatives, réessaie dans un moment.','auth/operation-not-allowed':'La connexion par e-mail n\'est pas activée dans Firebase.','auth/configuration-not-found':'La connexion n\'est pas encore activée dans Firebase (Authentication).'};
+const errMsg=e=>AUTH_ERR[e.code]||('Erreur : '+(e.code||e.message));
+
+function lock(html){app.classList.add('locked');gate.hidden=false;gate.innerHTML=html}
+function unlock(){app.classList.remove('locked');gate.hidden=true;gate.innerHTML='';listen();render();scrollToNow()}
+
+function showAuth(){
+  lock(`${MASCOT}<h1>Agenda bébé</h1><p class="lead">Connectez-vous pour partager le même agenda entre parents.</p>
+  <form id="authForm" novalidate>
+    <label for="em">E-mail</label><input id="em" type="email" autocomplete="username" inputmode="email" required>
+    <label for="pw">Mot de passe</label><input id="pw" type="password" autocomplete="current-password" minlength="6" required>
+    <p class="err" id="aerr"></p>
+    <button class="btn" id="signin" type="submit">Se connecter</button>
+    <button class="btn ghost" id="signup" type="button">Créer un compte</button>
+    <button class="or" id="reset" type="button">Mot de passe oublié ?</button>
+  </form>`);
+  const em=$('#em'), pw=$('#pw'), er=$('#aerr');
+  const run=async fn=>{er.textContent='';gate.querySelectorAll('button').forEach(b=>b.disabled=true);
+    try{await fn(auth,em.value.trim(),pw.value)}catch(e){er.textContent=errMsg(e)}
+    gate.querySelectorAll('button').forEach(b=>b.disabled=false)};
+  $('#authForm').onsubmit=e=>{e.preventDefault();run(signInWithEmailAndPassword)};
+  $('#signup').onclick=()=>run(createUserWithEmailAndPassword);
+  $('#reset').onclick=async()=>{er.textContent='';if(!em.value.trim()){er.textContent='Saisis d\'abord ton e-mail.';return}
+    try{await sendPasswordResetEmail(auth,em.value.trim());er.textContent='E-mail de réinitialisation envoyé.'}catch(e){er.textContent=errMsg(e)}};
+}
+
+function showHousehold(){
+  lock(`${MASCOT}<h1>Notre foyer</h1><p class="lead">Créez l'agenda du bébé, ou rejoignez celui de l'autre parent avec son code.</p>
+  <div class="card">
+    <button class="btn" id="mk">Créer notre foyer</button>
+    <p class="or">ou</p>
+    <label for="jc">Code reçu de l'autre parent</label><input id="jc" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="btn ghost" id="join">Rejoindre</button>
+    <p class="err" id="herr"></p>
+    <button class="or" id="out2">Changer de compte</button>
+  </div>`);
+  const uid=auth.currentUser.uid, er=$('#herr');
+  $('#out2').onclick=()=>signOut(auth);
+  $('#mk').onclick=async()=>{
+    er.textContent='';
+    try{
+      const ref=doc(collection(fs,'households'));
+      await setDoc(ref,{members:[uid],createdBy:uid,createdAt:serverTimestamp()});
+      await setDoc(doc(fs,'users',uid),{household:ref.id});
+      hid=ref.id;fillFamily();unlock();
+    }catch(e){er.textContent=errMsg(e)}
+  };
+  $('#join').onclick=async()=>{
+    const code=$('#jc').value.trim();er.textContent='';
+    if(!/^[A-Za-z0-9]{10,40}$/.test(code)){er.textContent='Ce code ne semble pas valide.';return}
+    try{
+      await updateDoc(doc(fs,'households',code),{members:arrayUnion(uid)});
+      await setDoc(doc(fs,'users',uid),{household:code});
+      hid=code;fillFamily();unlock();
+    }catch(e){er.textContent=e.code==='permission-denied'||e.code==='not-found'?'Code inconnu.':errMsg(e)}
+  };
+}
+
+function fillFamily(){
+  $('#famCode').textContent=hid||'–';
+  $('#whoami').textContent=auth.currentUser?.email||'';
+}
+$('#copyCode').onclick=async()=>{try{await navigator.clipboard.writeText(hid);toast('Code copié',false)}catch(e){toast('Copie impossible : sélectionne le code',false)}};
+$('#logout').onclick=async()=>{if(unsub)unsub();unsub=null;hid=null;for(const k in cache)delete cache[k];history.length=0;showSettings(false);await signOut(auth)};
+
+onAuthStateChanged(auth,async user=>{
+  if(!user){hid=null;showAuth();return}
+  lock(`${MASCOT}<p class="lead">Ouverture de l'agenda…</p>`);
+  try{
+    const u=await getDoc(doc(fs,'users',user.uid));
+    hid=u.exists()?u.data().household:null;
+  }catch(e){hid=null;lock(`${MASCOT}<p class="lead">Connexion à la base impossible (${esc(e.code||e.message)}). Vérifie le réseau puis relance l'app.</p>`);return}
+  if(!hid){showHousehold();return}
+  fillFamily();unlock();
+});
+
+setInterval(()=>{if(!dragging&&hid&&$('#settings').hidden)render()},30000);
 }
 </script>
 </body>
