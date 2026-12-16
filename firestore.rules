@@ -28,6 +28,18 @@ service cloud.firestore {
       );
       allow delete: if false;
 
+      // Chat du foyer : lecture par les membres, envoi en son nom propre, suppression de ses messages.
+      match /messages/{mid} {
+        allow read: if isMember(hid);
+        allow create: if isMember(hid)
+          && request.resource.data.keys().hasOnly(['text', 'by', 'name', 'at'])
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000;
+        allow delete: if isMember(hid) && resource.data.by == request.auth.uid;
+      }
+
       match /entries/{eid} {
         allow read, delete: if isMember(hid);
         allow create, update: if isMember(hid)

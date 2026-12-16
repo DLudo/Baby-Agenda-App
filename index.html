@@ -245,6 +245,25 @@ details.diag{width:100%;max-width:360px;border:0;margin:0;color:var(--muted);fon
 details.diag summary{justify-content:center;min-height:36px;font-weight:600}
 details.diag summary::after{display:none}
 details.diag pre{white-space:pre-wrap;word-break:break-all;font-size:11px;max-height:220px;overflow:auto;background:var(--glass2);border-radius:12px;padding:10px;user-select:text;-webkit-user-select:text}
+/* Chat */
+#chat{display:flex;flex-direction:column;padding-bottom:0;overflow:hidden}
+#chat[hidden]{display:none}
+.msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:4px 2px 12px;user-select:text;-webkit-user-select:text}
+.msgs .sep{align-self:center;margin:10px 0 4px;font-size:12px;font-weight:700;color:var(--muted)}
+.bub{max-width:78%;padding:9px 13px;border-radius:20px;font-size:16px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--glass2);border:1px solid var(--edge);box-shadow:var(--soft);align-self:flex-start;border-bottom-left-radius:6px}
+.bub.me{align-self:flex-end;background:linear-gradient(160deg,var(--accent2),var(--accent));color:#fff;border-color:transparent;border-bottom-left-radius:20px;border-bottom-right-radius:6px}
+.bub small{display:block;font-size:11px;font-weight:600;opacity:.7;margin-top:3px;text-align:right}
+.who2{font-size:12px;font-weight:700;color:var(--muted);margin:6px 0 -2px 8px}
+.composer{display:flex;gap:8px;align-items:flex-end;padding:8px 0 calc(96px + env(safe-area-inset-bottom,0px))}
+.kb .composer{padding-bottom:10px}
+.kb .menu{display:none}
+.composer textarea{flex:1;font:inherit;font-size:16px;line-height:1.35;min-height:46px;max-height:130px;padding:12px 16px;border-radius:23px;border:1px solid var(--edge);background:var(--glass2);color:var(--ink);resize:none;user-select:text;-webkit-user-select:text}
+.composer textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.send{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none;background:light-dark(#1F1A2E,#F3EEFB);color:light-dark(#fff,#1F1A2E)}
+.send:disabled{opacity:.4}
+.menu button{position:relative;width:66px!important}
+.menu .dot{position:absolute;top:8px;right:18px;width:9px;height:9px;border-radius:50%;background:#E5484D;box-shadow:0 0 0 2px light-dark(#fff,#2A2445)}
+.menu .dot[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -308,6 +327,14 @@ details.diag pre{white-space:pre-wrap;word-break:break-all;font-size:11px;max-he
     <p class="range" id="stRange"></p>
     <div id="stBody"></div>
   </section>
+  <section id="chat" class="view" hidden aria-labelledby="ctitle">
+    <div class="shead"><button class="nav-btn vback" aria-label="Retour à l'agenda"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="ctitle">Chat</h1><span></span></div>
+    <div class="msgs" id="msgs" aria-live="polite"></div>
+    <form class="composer" id="fMsg">
+      <textarea id="mTxt" rows="1" maxlength="2000" placeholder="Écrire un message…" aria-label="Message"></textarea>
+      <button class="send" aria-label="Envoyer"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+    </form>
+  </section>
   <section id="settings" hidden aria-labelledby="stitle">
     <div class="shead"><button class="nav-btn" id="sback" aria-label="Retour à l'agenda"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="stitle">Réglages</h1><span></span></div>
     <div class="card" id="acct">
@@ -363,6 +390,7 @@ details.diag pre{white-space:pre-wrap;word-break:break-all;font-size:11px;max-he
   <nav class="menu" aria-label="Menu principal">
     <button data-v="Statistiques"><svg class="i" viewBox="0 0 24 24"><path d="M5 20v-8M12 20V5M19 20v-5"/></svg>Stats</button>
     <button data-v="Fiche bébé"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="6.5" r="3"/><path d="M6 11.5l6 2 6-2M12 13.5v3.5M8.5 21l3.5-4 3.5 4"/></svg>Bébé</button>
+    <button data-v="Chat"><svg class="i" viewBox="0 0 24 24"><path d="M5 18.5 3.5 21l3.8-1.3A9 9 0 1 0 3 12c0 1.7.5 3.3 1.3 4.7"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg>Chat<i class="dot" id="chatDot" hidden></i></button>
     <button data-v="Réglages"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Réglages</button>
   </nav>
   <div id="toast" class="hide" role="status"><span id="toastMsg"></span><button id="undo">Annuler</button></div>
@@ -381,7 +409,7 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,inMemoryPersistence,onIdTokenChanged,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut,updateProfile,updatePassword,verifyBeforeUpdateEmail,reauthenticateWithCredential,EmailAuthProvider,deleteUser} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,memoryLocalCache,doc,getDoc,getDocs,setDoc,updateDoc,collection,query,where,onSnapshot,writeBatch,arrayUnion,arrayRemove,deleteField,deleteDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,memoryLocalCache,doc,getDoc,getDocs,setDoc,addDoc,updateDoc,collection,query,where,orderBy,limitToLast,onSnapshot,writeBatch,arrayUnion,arrayRemove,deleteField,deleteDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
 const fb=initializeApp({
   apiKey:'AIzaSyCOh_qyb7P1dwasVf5YLj50tDScmT6X_XI',
@@ -728,18 +756,19 @@ $('#mode').addEventListener('keydown',e=>{
   setMode(m);$('#mode').querySelector(`[data-m="${m}"]`).focus();
 });
 // Views: agenda (default), stats, baby, settings.
-const VIEWS={'Statistiques':'stats','Fiche bébé':'baby','Réglages':'settings'};
+const VIEWS={'Statistiques':'stats','Fiche bébé':'baby','Chat':'chat','Réglages':'settings'};
 let cv='agenda';
 function showView(v){
   if(focus)close();
   cv=v;
-  for(const id of ['stats','baby','settings'])$('#'+id).hidden=id!==v;
+  for(const id of ['stats','baby','chat','settings'])$('#'+id).hidden=id!==v;
   $('header').hidden=v!=='agenda';scroller.hidden=v!=='agenda';
   document.querySelectorAll('.menu button').forEach(b=>b.classList.toggle('act',VIEWS[b.dataset.v]===v));
   if(v==='agenda'){render();scrollToNow()}
   if(v==='settings'){fillFamily();document.querySelectorAll('#settings .msg').forEach(m=>m.textContent='')}
   if(v==='baby')renderBaby();
   if(v==='stats')renderStats();
+  if(v==='chat'){renderChat(true);markRead()}
 }
 const showSettings=on=>showView(on?'settings':'agenda');
 $('#sback').onclick=()=>showView('agenda');
@@ -918,6 +947,48 @@ function showTip(b){
   t.style.top=(c.querySelector('.bars').offsetTop+8)+'px';c.appendChild(t);const hw=t.offsetWidth/2;t.style.left=Math.max(hw,Math.min(cr.width-hw,r.left-cr.left+r.width/2))+'px';
 }
 
+// ---------- Household chat (households/{hid}/messages) ----------
+let msgs=[], unsubChat=null;
+const READ_KEY=()=>'agenda-chat-read-'+hid;
+const lastRead=()=>{try{return +localStorage.getItem(READ_KEY())||0}catch(e){return 0}};
+function markRead(){const t=msgs.length?msgs[msgs.length-1].t:Date.now();try{localStorage.setItem(READ_KEY(),t)}catch(e){}$('#chatDot').hidden=true}
+function listenChat(){
+  if(unsubChat)unsubChat();unsubChat=null;if(!hid)return;
+  unsubChat=onSnapshot(query(collection(fs,'households',hid,'messages'),orderBy('at'),limitToLast(300)),snap=>{
+    msgs=snap.docs.map(d=>{const m=d.data({serverTimestamps:'estimate'});return {id:d.id,text:String(m.text||''),by:m.by,name:m.name||'',t:m.at?.toMillis?.()||Date.now()}});
+    if(cv==='chat'){renderChat();markRead()}
+    else $('#chatDot').hidden=!msgs.some(m=>m.by!==auth.currentUser?.uid&&m.t>lastRead());
+  },err=>{diag('chat '+err.code);if(cv==='chat')$('#msgs').innerHTML=`<p class="empty">Chat indisponible (${esc(err.code)}). Les règles Firestore sont-elles à jour ?</p>`});
+}
+function renderChat(jump){
+  const box=$('#msgs'), atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<80, me=auth.currentUser?.uid;
+  if(!msgs.length){box.innerHTML='<p class="empty" style="margin:auto;text-align:center">Aucun message pour l\'instant.<br>Écrivez au foyer ici.</p>';return}
+  let h='', lastDay='', lastBy='';
+  for(const m of msgs){
+    const d=new Date(m.t), dk=dkey(d);
+    if(dk!==lastDay){h+=`<p class="sep">${d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</p>`;lastDay=dk;lastBy=''}
+    if(m.by!==me&&m.by!==lastBy)h+=`<p class="who2">${esc(m.name||'Parent')}</p>`;
+    h+=`<div class="bub${m.by===me?' me':''}">${esc(m.text)}<small>${pad(d.getHours())}:${pad(d.getMinutes())}</small></div>`;
+    lastBy=m.by;
+  }
+  box.innerHTML=h;
+  if(jump||atBottom)box.scrollTop=box.scrollHeight;
+}
+const mTxt=$('#mTxt');
+const grow=()=>{mTxt.style.height='auto';mTxt.style.height=Math.min(130,mTxt.scrollHeight+2)+'px'};
+mTxt.addEventListener('input',grow);
+mTxt.addEventListener('focus',()=>{app.classList.add('kb');setTimeout(()=>$('#msgs').scrollTop=$('#msgs').scrollHeight,300)});
+mTxt.addEventListener('blur',()=>app.classList.remove('kb'));
+mTxt.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(hover:hover)').matches){e.preventDefault();$('#fMsg').requestSubmit()}});
+$('#fMsg').onsubmit=e=>{
+  e.preventDefault();
+  const text=mTxt.value.trim();if(!text||!hid)return;
+  const u=auth.currentUser;
+  addDoc(collection(fs,'households',hid,'messages'),{text,by:u.uid,name:u.displayName||(u.email||'').split('@')[0],at:serverTimestamp()})
+    .catch(err=>{diag('send '+err.code);toast('Message non envoyé : '+err.code,false)});
+  mTxt.value='';grow();mTxt.focus();
+};
+
 // ---------- Sign-in and shared household ----------
 const gate=$('#gate'), app=$('.app');
 const MASCOT=document.querySelector('header .mascot').outerHTML;
@@ -925,7 +996,7 @@ const AUTH_ERR={'auth/invalid-credential':'E-mail ou mot de passe incorrect.','a
 const errMsg=e=>AUTH_ERR[e.code]||('Erreur : '+(e.code||e.message));
 
 function lock(html){app.classList.add('locked');gate.hidden=false;gate.innerHTML=html}
-function unlock(){app.classList.remove('locked');gate.hidden=true;gate.innerHTML='';listen();listenHome();render();scrollToNow()}
+function unlock(){app.classList.remove('locked');gate.hidden=true;gate.innerHTML='';listen();listenHome();listenChat();render();scrollToNow()}
 
 function showAuth(){
   lock(`${MASCOT}<h1>Agenda bébé</h1><p class="lead">Connectez-vous pour partager le même agenda entre parents.</p>
@@ -1051,7 +1122,7 @@ form('#fDel',async()=>{
   }catch(e){say('#mDel',accErr(e))}
 });
 $('#copyCode').onclick=async()=>{const b=$('#copyCode');try{await navigator.clipboard.writeText(hid);b.textContent='Copié ✓'}catch(e){b.textContent='Sélectionne le code'}setTimeout(()=>b.textContent='Copier',1800)};
-$('#logout').onclick=async()=>{if(unsub)unsub();unsub=null;if(unsubHome)unsubHome();unsubHome=null;baby={};hid=null;for(const k in cache)delete cache[k];history.length=0;showSettings(false);await signOut(auth)};
+$('#logout').onclick=async()=>{if(unsub)unsub();unsub=null;if(unsubHome)unsubHome();unsubHome=null;baby={};if(unsubChat)unsubChat();unsubChat=null;msgs=[];hid=null;for(const k in cache)delete cache[k];history.length=0;showSettings(false);await signOut(auth)};
 
 onAuthStateChanged(auth,async user=>{
   diag('auth '+(user?'user '+user.uid.slice(0,6):'none'));
