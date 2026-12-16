@@ -62,7 +62,8 @@ header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;
 .scroller{position:relative;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px 14px 130px;scroll-behavior:smooth}
 #rows{position:relative;display:grid;gap:8px}
 .row{display:grid;grid-template-columns:48px minmax(0,1fr);gap:6px}
-.lab{border-radius:16px;display:grid;place-items:center;align-content:center;font-weight:700;font-size:14px;background:var(--glass);border:1px solid var(--edge)}
+.lab{touch-action:manipulation;transition:transform .15s;border-radius:16px;display:grid;place-items:center;align-content:center;font-weight:700;font-size:14px;background:var(--glass);border:1px solid var(--edge)}
+.lab:active{transform:scale(.94)}
 .lab small{font-size:11px;font-weight:700;opacity:.9}
 .track{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:6px;border-radius:18px;background:var(--glass);border:1px solid var(--edge);box-shadow:var(--soft);min-height:60px}
 .row.fut .lab,.row.fut .track{background:var(--rowFut);box-shadow:none;border-color:light-dark(rgba(255,255,255,.5),rgba(255,255,255,.05))}
@@ -90,19 +91,19 @@ header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;
 .grip{position:absolute;right:-10px;top:50%;width:22px;height:38px;margin-top:-19px;border-radius:11px;background:linear-gradient(160deg,var(--accent2),var(--accent));color:#fff;display:grid;place-items:center;touch-action:none;cursor:ew-resize;z-index:4;border:2px solid light-dark(#fff,#2A2445);box-shadow:0 6px 14px -4px rgba(139,108,246,.8)}
 .grip::before{content:"";width:2px;height:14px;border-left:2px solid currentColor;border-right:2px solid currentColor;padding:0 2px;box-sizing:content-box;opacity:.9}
 
-#dial{position:absolute;left:68px;z-index:10;display:grid;gap:8px;justify-items:start;padding:14px;border-radius:28px;background:light-dark(rgba(255,250,247,.72),rgba(36,30,62,.78));border:1px solid var(--edge);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);box-shadow:0 30px 60px -24px light-dark(rgba(120,80,150,.55),rgba(0,0,0,.8));user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;max-width:calc(100% - 82px);transform-origin:top left;animation:pop .22s cubic-bezier(.2,.8,.2,1)}
+#dial{position:absolute;left:68px;z-index:10;display:grid;gap:6px;justify-items:start;padding:14px;border-radius:28px;background:light-dark(rgba(255,250,247,.72),rgba(36,30,62,.78));border:1px solid var(--edge);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);box-shadow:0 30px 60px -24px light-dark(rgba(120,80,150,.55),rgba(0,0,0,.8));user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;max-width:calc(100% - 24px);transform-origin:top left;animation:pop .22s cubic-bezier(.2,.8,.2,1)}
 #dial[hidden]{display:none}
 #dial.dim{opacity:.2;pointer-events:none;transition:opacity .15s}
 @keyframes pop{from{opacity:0;transform:scale(.95) translateY(-6px)}}
 .dhead{font-size:13px;font-weight:600;color:var(--muted);padding:0 6px 2px}
 .prow{display:flex;align-items:stretch;border-radius:999px;max-width:100%}
-.pill{display:flex;align-items:center;gap:10px;height:46px;padding:0 18px 0 5px;border-radius:999px;background:var(--glass2);border:1px solid var(--edge);color:var(--ink);font-weight:700;font-size:15px;touch-action:manipulation;box-shadow:var(--soft)}
+.pill{display:flex;align-items:center;gap:10px;height:44px;padding:0 18px 0 5px;border-radius:999px;background:var(--glass2);border:1px solid var(--edge);color:var(--ink);font-weight:700;font-size:15px;touch-action:manipulation;box-shadow:var(--soft)}
 .pill .ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--fgc);background:radial-gradient(90% 80% at 30% 20%,rgba(255,255,255,.8),transparent 60%),linear-gradient(160deg,color-mix(in srgb,var(--bgc) 65%,#fff),var(--bgc));box-shadow:0 4px 10px -4px var(--bgc)}
 .pill .ic svg.i{width:19px;height:19px}
 .pill .dots{display:flex;gap:3px;margin-left:2px}
 .pill .dots i{width:6px;height:6px;border-radius:50%;background:var(--s)}
 .prow.on .pill{border-radius:999px 0 0 999px;padding-right:12px;border-right:0}
-.sub{height:46px;padding:0 16px;font-weight:700;font-size:15px;color:var(--fgc);background:linear-gradient(160deg,color-mix(in srgb,var(--bgc) 65%,#fff),var(--bgc));box-shadow:inset 0 1px 0 rgba(255,255,255,.6);animation:slide .18s ease-out}
+.sub{height:44px;padding:0 16px;font-weight:700;font-size:15px;color:var(--fgc);background:linear-gradient(160deg,color-mix(in srgb,var(--bgc) 65%,#fff),var(--bgc));box-shadow:inset 0 1px 0 rgba(255,255,255,.6);animation:slide .18s ease-out}
 .sub:last-child{border-radius:0 999px 999px 0}
 .sub.sel,.pill.sel{box-shadow:inset 0 0 0 2px var(--accent)}
 @keyframes slide{from{opacity:0;transform:translateX(-10px)}}
@@ -418,7 +419,7 @@ function render(){
     }
     if(st==='now')cells+=`<i class="nowline" style="--x:calc(6px + (100% - 12px) * ${((ni-a)/4).toFixed(4)})"></i>`;
     const n=new Date();
-    h+=`<div class="row ${st}" data-r="${r}"><div class="lab">${hr}h${st==='now'?`<small>${pad(n.getHours())}:${pad(n.getMinutes())}</small>`:''}</div><div class="track">${cells}</div></div>`;
+    h+=`<div class="row ${st}" data-r="${r}"><button class="lab" data-h="${r}" aria-label="Remplir l'heure ${hr}h">${hr}h${st==='now'?`<small>${pad(n.getHours())}:${pad(n.getMinutes())}</small>`:''}</button><div class="track">${cells}</div></div>`;
   }
   rowsEl.innerHTML=h;
   // header
@@ -444,11 +445,18 @@ function placeDial(){
   const rs=rowsEl.children, last=rs[Math.floor((focus.start+focus.span-1)/4)], first=rs[Math.floor(focus.start/4)];
   if(!last)return;
   dial.hidden=false;
-  const o=rowsEl.offsetTop, ft=o+first.offsetTop, dh=dial.offsetHeight, below=o+last.offsetTop+last.offsetHeight+6;
-  const viewBottom=scroller.scrollTop+scroller.clientHeight-100;
-  const top=(below+dh>viewBottom&&ft-dh-6>=scroller.scrollTop)||below+dh>o+rowsEl.offsetHeight+100?ft-dh-6:below;
+  const o=rowsEl.offsetTop, ft=o+first.offsetTop, dh=dial.offsetHeight, dw=dial.offsetWidth, below=o+last.offsetTop+last.offsetHeight+6;
+  const visTop=scroller.scrollTop+8, visBot=scroller.scrollTop+scroller.clientHeight-96;
+  const roomBelow=visBot-below, roomAbove=ft-6-visTop;
+  const up=dh>roomBelow&&(dh<=roomAbove||roomAbove>roomBelow)&&ft-dh-6>=0;
+  const top=up?ft-dh-6:below;
+  // Horizontally, follow the tapped slot, kept inside the screen.
+  const el=rowsEl.querySelector('.seg.draft,.seg.foc'), sr=scroller.getBoundingClientRect();
+  const x=el?el.getBoundingClientRect().left-sr.left-10:68;
+  dial.style.left=Math.max(12,Math.min(x,scroller.clientWidth-dw-12))+'px';
   dial.style.top=top+'px';
-  return {top,dh};
+  dial.style.transformOrigin=up?'bottom left':'top left';
+  return {top,dh,up};
 }
 
 function open(f){
@@ -456,9 +464,11 @@ function open(f){
   const p=placeDial();
   if(p&&!dragging){
     const r=rowsEl.children[Math.floor(focus.start/4)], rt=rowsEl.offsetTop+r.offsetTop;
-    const lo=Math.min(p.top,rt)-12, hi=Math.max(p.top+p.dh,rt+r.offsetHeight)+110;
-    if(lo<scroller.scrollTop)scroller.scrollTop=lo;
-    else if(hi>scroller.scrollTop+scroller.clientHeight)scroller.scrollTop=Math.min(hi-scroller.clientHeight,lo);
+    const lo=Math.min(p.top,rt)-10, hi=Math.max(p.top+p.dh,rt+r.offsetHeight)+100;
+    let st=scroller.scrollTop;
+    if(hi>st+scroller.clientHeight)st=hi-scroller.clientHeight;
+    if(lo<st)st=lo;
+    if(st!==scroller.scrollTop){scroller.scrollTop=st;placeDial()}
   }
 }
 function close(){focus=null;expanded=null;dial.hidden=true;render()}
@@ -494,7 +504,15 @@ function removeSel(){
 let swallow=false;
 rowsEl.addEventListener('click',ev=>{
   if(swallow){swallow=false;return}
-  const s=ev.target.closest('.slot'), g=ev.target.closest('.seg');
+  const s=ev.target.closest('.slot'), g=ev.target.closest('.seg'), l=ev.target.closest('.lab');
+  if(l&&!focus){
+    // Whole hour: one block over the free slots of that hour (from the first free one).
+    const a=+l.dataset.h*4, L=list(), busy=i=>L.some(e=>i>=e.start&&i<e.start+e.span);
+    let st=a;while(st<a+4&&busy(st))st++;
+    if(st===a+4){const e=L.find(x=>a>=x.start&&a<x.start+x.span);if(e)open({start:e.start,span:e.span,id:e.id});return}
+    let en=st;while(en<a+4&&!busy(en))en++;
+    open({start:st,span:en-st,id:null});return;
+  }
   if(s){open({start:+s.dataset.i,span:1,id:null});return}
   if(g&&!focus){const e=list().find(x=>x.id===g.dataset.e);if(e)open({start:e.start,span:e.span,id:e.id})}
 });
