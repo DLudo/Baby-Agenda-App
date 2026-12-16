@@ -48,7 +48,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webki
 button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
-.app{position:relative;max-width:440px;height:100%;margin:0 auto;display:flex;flex-direction:column}
+.app{position:relative;z-index:1;max-width:440px;height:100%;margin:0 auto;display:flex;flex-direction:column}
 header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px}
 .nav-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--glass2);border:1px solid var(--edge);box-shadow:var(--soft);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 header .nav-btn{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -63,6 +63,15 @@ header .nav-btn:active{opacity:.5}
 
 .scroller{position:relative;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px 14px 130px;scroll-behavior:smooth}
 #rows{position:relative;display:grid;gap:8px}
+/* Evening, night and dawn painted along the list itself: 17h ≈ 42%, 21h ≈ 58%, 5h ≈ 92%. */
+#rows::before{content:"";position:absolute;z-index:-1;left:-14px;right:-14px;top:-30px;bottom:-130px;pointer-events:none;background:linear-gradient(180deg,
+ transparent 0%,transparent 36%,
+ light-dark(rgba(252,214,200,.55),rgba(255,140,120,.10)) 45%,
+ light-dark(rgba(238,206,228,.7),rgba(170,90,170,.14)) 52%,
+ light-dark(rgba(212,210,243,.85),rgba(40,36,110,.45)) 60%,
+ light-dark(rgba(206,202,240,.9),rgba(20,18,60,.6)) 80%,
+ light-dark(rgba(222,212,244,.8),rgba(60,40,90,.35)) 90%,
+ light-dark(rgba(252,228,210,.75),rgba(255,180,120,.12)) 100%)}
 .row{display:grid;grid-template-columns:48px minmax(0,1fr);gap:6px}
 .lab{touch-action:manipulation;transition:transform .15s;border-radius:16px;display:grid;place-items:center;align-content:center;font-weight:700;font-size:14px;background:var(--glass);border:1px solid var(--edge)}
 .lab:active{transform:scale(.94)}
@@ -184,27 +193,10 @@ img.ai,img.pa,img.sa{display:block;object-fit:contain;pointer-events:none;-webki
 .sub img.sa{width:34px;height:34px;margin:-6px 0 -6px -6px}
 .prow.on .pill .lb{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .prow.on .pill{padding-right:6px}
-/* Sky: layers fade in as the visible hours move to evening, night, then dawn. */
-.sky{position:fixed;inset:0;pointer-events:none}
-.app{z-index:1}
-#dusk{opacity:var(--dusk,0);background:
- radial-gradient(70vmax 50vmax at 100% 100%,light-dark(rgba(255,170,140,.45),rgba(255,130,110,.16)),transparent 70%),
- radial-gradient(60vmax 40vmax at 0% 0%,light-dark(rgba(214,160,220,.35),rgba(170,90,170,.14)),transparent 70%),
- linear-gradient(180deg,light-dark(#FBE2DA,#221733),light-dark(#F3D6E6,#241A3A) 55%,light-dark(#E6D9F6,#1E1838))}
-#night{opacity:var(--night,0);background:
- radial-gradient(30vmax 22vmax at 88% 6%,light-dark(rgba(255,255,255,.7),rgba(200,200,255,.12)),transparent 70%),
- radial-gradient(70vmax 50vmax at 10% 20%,light-dark(rgba(140,130,230,.32),rgba(80,80,200,.2)),transparent 70%),
- radial-gradient(60vmax 40vmax at 90% 100%,light-dark(rgba(170,150,240,.3),rgba(110,70,190,.16)),transparent 70%),
- linear-gradient(180deg,light-dark(#D8D9F3,#0E0C22),light-dark(#D3CEF0,#121029) 60%,light-dark(#DCD2F1,#16122E))}
-#dawn{opacity:var(--dawn,0);background:
- radial-gradient(70vmax 50vmax at 0% 100%,light-dark(rgba(255,214,150,.5),rgba(255,180,120,.13)),transparent 70%),
- radial-gradient(50vmax 40vmax at 100% 0%,light-dark(rgba(205,190,255,.4),rgba(120,100,220,.16)),transparent 70%),
- linear-gradient(180deg,light-dark(#EEE3F7,#1A1630),light-dark(#FCE7DE,#231A2E))}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
-<div class="sky" id="dusk"></div><div class="sky" id="night"></div><div class="sky" id="dawn"></div>
 <div class="app locked">
   <section id="gate" aria-live="polite"><p class="lead">Chargement…</p></section>
   <i class="sync" id="sync" title="Synchronisé"></i>
@@ -621,7 +613,7 @@ $('#mode').addEventListener('keydown',e=>{
 function showSettings(on){
   if(focus)close();
   $('#settings').hidden=!on;$('header').hidden=on;scroller.hidden=on;
-  if(!on){render();scrollToNow()}else{sky();fillFamily();document.querySelectorAll('#settings .msg').forEach(m=>m.textContent='')}
+  if(!on){render();scrollToNow()}else{fillFamily();document.querySelectorAll('#settings .msg').forEach(m=>m.textContent='')}
   document.querySelector('.menu [data-v="Réglages"]').classList.toggle('act',on);
 }
 $('#sback').onclick=()=>showSettings(false);
@@ -636,31 +628,11 @@ $('#undo').onclick=()=>{
   $('#toast').classList.add('hide');
 };
 
-// Visible hour (0 = 7h … 24 = 7h next day) drives the sky layers.
-const ramp=(x,a,b)=>Math.max(0,Math.min(1,(x-a)/(b-a)));
-const bell=(x,a,b,c,d)=>Math.min(ramp(x,a,b),1-ramp(x,c,d));
-let skyRaf=0;
-function sky(){
-  skyRaf=0;
-  const root=document.documentElement.style;
-  if(scroller.hidden||!rowsEl.children.length){root.setProperty('--dusk',0);root.setProperty('--night',0);root.setProperty('--dawn',0);return}
-  const r0=rowsEl.children[0], r1=rowsEl.children[1], step=r1.offsetTop-r0.offsetTop;
-  const at=y=>Math.max(0,Math.min(24,(y-rowsEl.offsetTop-r0.offsetTop)/step));
-  const h=at(scroller.scrollTop+scroller.clientHeight*.45), hb=at(scroller.scrollTop+scroller.clientHeight-100);
-  const dawn=ramp(hb,23.3,24);                                      // last rows (5h–6h) reach the bottom of the screen
-  root.setProperty('--dusk',bell(h,9.5,12,13.5,15.5).toFixed(3));   // ~16h30 → 22h30
-  root.setProperty('--night',(bell(h,13,15.5,30,31)*(1-.75*dawn)).toFixed(3)); // from ~20h
-  root.setProperty('--dawn',dawn.toFixed(3));
-}
-scroller.addEventListener('scroll',()=>{if(!skyRaf)skyRaf=requestAnimationFrame(sky)},{passive:true});
-addEventListener('resize',()=>{if(!skyRaf)skyRaf=requestAnimationFrame(sky)});
-
 function scrollToNow(){
   const ni=nowIndex(), r=rowsEl.children[Math.max(0,Math.min(23,Math.floor(ni/4)))];
   scroller.style.scrollBehavior='auto';
   scroller.scrollTop=ni<0||ni>=SLOTS?0:Math.max(0,r.offsetTop-scroller.clientHeight*.3);
   scroller.style.scrollBehavior='';
-  sky();
 }
 // ---------- Sign-in and shared household ----------
 const gate=$('#gate'), app=$('.app');
