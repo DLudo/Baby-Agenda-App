@@ -317,7 +317,7 @@ const SUBS={
   agite:{label:'Agité',bg:'#F29097',fg:'#5E1018'}
 };
 // Illustrations (icons/acts/<type>[-<sub>].webp); activities without one keep their line icon in a circle.
-const ART=new Set(['repas','repas-facile','repas-difficile','lever','lever-facile','lever-difficile','coucher','coucher-facile','coucher-difficile','pleurs','pleurs-intense','sieste','somnolence','sommeil','sommeil-agite']);
+const ART=new Set(['lait','repas','repas-facile','repas-difficile','lever','lever-facile','lever-difficile','coucher','coucher-facile','coucher-difficile','pleurs','pleurs-intense','sieste','somnolence','sommeil','sommeil-agite']);
 const art=(t,sb)=>ART.has(t+'-'+sb)?t+'-'+sb:ART.has(t)?t:null;
 const img=(k,cls='ai')=>`<img class="${cls}" src="/icons/acts/${k}.webp" alt="" draggable="false">`;
 ART.forEach(k=>{const i=new Image();i.src=`/icons/acts/${k}.webp`});
