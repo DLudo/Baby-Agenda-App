@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Agenda bébé</title>
-<meta name="claude:search" content="App mobile partagée entre parents (connexion et synchronisation), avec une vue Réglages pour choisir l'apparence auto, jour ou nuit, d'un agenda journalier pour bébé, inspiré d'un agenda du sommeil. Chaque heure compte quatre créneaux de quinze minutes ; un appui ouvre un menu rapide (repas, sieste, lait, coucher, lever, pleurs, somnolence) et un appui long révèle les niveaux facile ou difficile. Style apaisant crème et lavande, avec halos, dégradés doux et cartes translucides.">
+<meta name="claude:search" content="App mobile partagée entre parents (connexion et synchronisation), avec une vue Réglages pour choisir l'apparence auto, jour ou nuit, d'un agenda journalier pour bébé, inspiré d'un agenda du sommeil. Chaque heure compte quatre créneaux de quinze minutes ; un appui ouvre un menu rapide (repas, sieste, lait, coucher, lever, pleurs, somnolence, sommeil) et un appui long révèle les niveaux facile ou difficile. Style apaisant crème et lavande, avec halos, dégradés doux et cartes translucides.">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -54,7 +54,7 @@ header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;
 .title{display:flex;align-items:center;justify-content:center;gap:10px}
 .title h1{margin:0;font-size:26px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
 .title p{margin:3px 0 0;color:var(--muted);font-size:14px;font-weight:600}
-.mascot{width:52px;height:52px;flex:none;filter:drop-shadow(0 8px 14px rgba(139,108,246,.35))}
+.mascot{width:56px;height:56px;flex:none;object-fit:contain;filter:drop-shadow(0 8px 14px rgba(80,160,140,.3))}
 .note{margin:2px 16px 10px;padding:8px 8px 8px 14px;border-radius:16px;background:var(--glass);border:1px solid var(--edge);color:var(--muted);font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .note button{color:var(--accent);font-weight:700;padding:6px 8px}
 .note[hidden]{display:none}
@@ -133,7 +133,7 @@ header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;
 #gate{flex:1;display:grid;align-content:center;justify-items:center;gap:18px;padding:calc(env(safe-area-inset-top,0px) + 24px) 20px 40px;text-align:center}
 #gate[hidden]{display:none}
 .app.locked>:not(#gate):not(#toast){display:none}
-#gate .mascot{width:96px;height:96px}
+#gate .mascot{width:150px;height:150px}
 #gate h1{margin:0;font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
 #gate .lead{margin:0;color:var(--muted);max-width:30ch}
 #gate form,#gate .card{width:100%;max-width:360px;display:grid;gap:10px;text-align:left}
@@ -174,6 +174,13 @@ details.danger summary{color:#C23E4A}
 .seg.pop{animation:segpop .62s cubic-bezier(.2,.9,.3,1.2) both;animation-delay:var(--d,0ms)}
 .seg.pop::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;animation:ring .9s ease-out both;animation-delay:var(--d,0ms)}
 .slot.clr{animation:clr .5s cubic-bezier(.2,.9,.3,1.2) both;animation-delay:var(--d,0ms)}
+img.ai,img.pa,img.sa{display:block;object-fit:contain;pointer-events:none;-webkit-user-drag:none;flex:none}
+.seg img.ai{width:40px;height:40px;margin:-6px -2px}
+.pill img.pa{width:44px;height:44px;margin:-4px -2px -4px -2px}
+.sub{display:flex;align-items:center;gap:6px}
+.sub img.sa{width:34px;height:34px;margin:-6px 0 -6px -6px}
+.prow.on .pill .lb{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.prow.on .pill{padding-right:6px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -184,18 +191,7 @@ details.danger summary{color:#C23E4A}
   <header>
     <button class="nav-btn" id="prev" aria-label="Jour précédent"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="title">
-      <svg class="mascot" viewBox="0 0 64 64" aria-hidden="true">
-        <defs>
-          <linearGradient id="mg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4D9FF"/><stop offset="1" stop-color="#A994F7"/></linearGradient>
-          <radialGradient id="mh" cx=".35" cy=".25" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-        </defs>
-        <ellipse cx="32" cy="44" rx="29" ry="9" fill="none" stroke="#FFD0B8" stroke-width="2.5" opacity=".7"/><ellipse cx="32" cy="57" rx="20" ry="4" fill="#8B6CF6" opacity=".18"/>
-        <path d="M12 38c-4-12 4-26 18-27 9-1 13 3 17 2 7-1 12 6 10 14 4 6 2 17-8 20-6 3-17 3-24 2-8-1-11-5-13-11Z" fill="url(#mg)"/>
-        <path d="M12 38c-4-12 4-26 18-27 9-1 13 3 17 2 7-1 12 6 10 14 4 6 2 17-8 20-6 3-17 3-24 2-8-1-11-5-13-11Z" fill="url(#mh)"/>
-        <path d="M23 35q3 3 6 0M37 35q3 3 6 0" stroke="#2B2546" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-        <path d="M30 42q3 2 6 0" stroke="#2B2546" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-        <ellipse cx="21" cy="41" rx="3.5" ry="2" fill="#FFB3C6" opacity=".8"/><ellipse cx="45" cy="41" rx="3.5" ry="2" fill="#FFB3C6" opacity=".8"/>
-      </svg>
+      <img class="mascot" src="/icons/acts/app.webp" alt="" draggable="false">
       <div><h1 id="dayName">Aujourd'hui</h1><p id="dayDate">–</p></div>
     </div>
     <button class="nav-btn" id="next" aria-label="Jour suivant"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
@@ -296,6 +292,7 @@ const ICON={
   lever:'M3 19h18M7 19a5 5 0 0 1 10 0M12 6v3M5.5 11l1.8 1.3M18.5 11l-1.8 1.3M9.5 3.5 12 6l2.5-2.5',
   pleurs:'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z',
   somnolence:'M4 9h5l-5 6h5M13 4h4l-4 5h4M13 14h6l-6 6h6',
+  sommeil:'M3 18h18M5 18v-5a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v5M15 4h4l-4 4h4',
   trash:'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'
 };
 const ITEMS=[
@@ -303,16 +300,24 @@ const ITEMS=[
   {id:'sieste',label:'Sieste',bg:'#CDBEFF',fg:'#35236F',subs:['facile','difficile']},
   {id:'lait',label:'Lait',bg:'#C3E4FF',fg:'#17466E',subs:['facile','difficile']},
   {id:'coucher',label:'Coucher',bg:'#A99CF2',fg:'#1F1659',subs:['facile','difficile']},
-  {id:'lever',label:'Lever',bg:'#FFE6A1',fg:'#5E4500'},
+  {id:'lever',label:'Lever',bg:'#FFE6A1',fg:'#5E4500',subs:['facile','difficile']},
   {id:'pleurs',label:'Pleurs',bg:'#FFBACB',fg:'#6E1230',subs:['leger','intense']},
-  {id:'somnolence',label:'Somnolence',bg:'#C2EBDB',fg:'#17513C'}
+  {id:'somnolence',label:'Somnolence',bg:'#C2EBDB',fg:'#17513C'},
+  {id:'sommeil',label:'Sommeil',bg:'#D3CCF7',fg:'#2E2770',subs:['calme','agite']}
 ];
 const SUBS={
   facile:{label:'Facile',bg:'#93DDB2',fg:'#0E4A2A'},
   difficile:{label:'Difficile',bg:'#F29097',fg:'#5E1018'},
   leger:{label:'Léger',bg:'#93DDB2',fg:'#0E4A2A'},
-  intense:{label:'Intense',bg:'#F29097',fg:'#5E1018'}
+  intense:{label:'Intense',bg:'#F29097',fg:'#5E1018'},
+  calme:{label:'Calme',bg:'#93DDB2',fg:'#0E4A2A'},
+  agite:{label:'Agité',bg:'#F29097',fg:'#5E1018'}
 };
+// Illustrations (icons/acts/<type>[-<sub>].webp); activities without one keep their line icon in a circle.
+const ART=new Set(['repas','repas-facile','repas-difficile','lever','lever-facile','lever-difficile','coucher','coucher-facile','coucher-difficile','pleurs','pleurs-intense','sieste','somnolence','sommeil','sommeil-agite']);
+const art=(t,sb)=>ART.has(t+'-'+sb)?t+'-'+sb:ART.has(t)?t:null;
+const img=(k,cls='ai')=>`<img class="${cls}" src="/icons/acts/${k}.webp" alt="" draggable="false">`;
+ART.forEach(k=>{const i=new Image();i.src=`/icons/acts/${k}.webp`});
 const byId=Object.fromEntries(ITEMS.map(x=>[x.id,x]));
 const START=7, SLOTS=96, KEY='agenda-bebe-v1';
 const $=s=>document.querySelector(s);
@@ -399,7 +404,8 @@ function render(){
         if(e.id!=='draft'){
           const it=byId[e.type], sb=e.sub&&SUBS[e.sub];
           style=`--bgc:${sb?sb.bg:it.bg};--fgc:${sb?sb.fg:it.fg};`;
-          if(first)inner=svg(ICON[e.type])+(n>=2?`<span>${it.label}${e.span>=3&&n>=3?` <em>${dur(e.span)}</em>`:''}</span>`:'');
+          const a=art(e.type,e.sub);
+          if(first)inner=(a?img(a):svg(ICON[e.type]))+(n>=2?`<span>${it.label}${e.span>=3&&n>=3?` <em>${dur(e.span)}</em>`:''}</span>`:'');
         }
         const lbl=e.id==='draft'?`Créneau sélectionné ${tlabel(e.start)}`:`${byId[e.type].label}${e.sub?' '+SUBS[e.sub].label:''}, ${tlabel(e.start)} à ${tlabel(e.start+e.span)}`;
         if(fxOn()&&fx.id===e.id){cls+=' pop';style+=fxStyle()}
@@ -428,7 +434,7 @@ function renderDial(){
   let h='';
   for(const it of ITEMS){
     const on=expanded===it.id, isSel=sel&&sel.type===it.id;
-    h+=`<div class="prow${on?' on':''}"><button class="pill${isSel&&!sel.sub?' sel':''}" data-p="${it.id}" role="menuitem" style="--bgc:${it.bg};--fgc:${it.fg}"><span class="ic">${svg(ICON[it.id])}</span>${it.label}${it.subs&&!on?`<span class="dots">${it.subs.map(s=>`<i style="--s:${SUBS[s].bg}"></i>`).join('')}</span>`:''}</button>${on?it.subs.map(s=>`<button class="sub${isSel&&sel.sub===s?' sel':''}" data-p="${it.id}" data-s="${s}" role="menuitem" style="--bgc:${SUBS[s].bg};--fgc:${SUBS[s].fg}">${SUBS[s].label}</button>`).join(''):''}</div>`;
+    h+=`<div class="prow${on?' on':''}"><button class="pill${isSel&&!sel.sub?' sel':''}" data-p="${it.id}" role="menuitem" style="--bgc:${it.bg};--fgc:${it.fg}">${art(it.id)?img(it.id,'pa'):`<span class="ic">${svg(ICON[it.id])}</span>`}<span class="lb">${it.label}</span>${it.subs&&!on?`<span class="dots">${it.subs.map(s=>`<i style="--s:${SUBS[s].bg}"></i>`).join('')}</span>`:''}</button>${on?it.subs.map(s=>`<button class="sub${isSel&&sel.sub===s?' sel':''}" data-p="${it.id}" data-s="${s}" role="menuitem" style="--bgc:${SUBS[s].bg};--fgc:${SUBS[s].fg}">${ART.has(it.id+'-'+s)?img(it.id+'-'+s,'sa'):''}${SUBS[s].label}</button>`).join(''):''}</div>`;
   }
   if(sel)h+=`<div class="prow"><button class="pill rm" data-rm="1" role="menuitem"><span class="ic">${svg(ICON.trash)}</span>Retirer</button></div>`;
   dial.innerHTML=h;
