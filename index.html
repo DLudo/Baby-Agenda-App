@@ -168,6 +168,12 @@ details.danger summary{color:#C23E4A}
 .members{margin:14px 0 0!important}
 .card .row2{display:flex;gap:8px}.card .row2 input{flex:1}
 .card .row2 .btn{height:50px;padding:0 16px;font-size:14px}
+@keyframes segpop{0%{transform:scale(.55);opacity:.3}55%{transform:scale(1.07);opacity:1}78%{transform:scale(.98)}100%{transform:none}}
+@keyframes ring{0%{box-shadow:inset 0 0 0 3px rgba(255,255,255,.95)}100%{box-shadow:inset 0 0 0 22px rgba(255,255,255,0)}}
+@keyframes clr{0%{transform:scale(.8);opacity:.2}60%{transform:scale(1.04);opacity:1}100%{transform:none}}
+.seg.pop{animation:segpop .62s cubic-bezier(.2,.9,.3,1.2) both;animation-delay:var(--d,0ms)}
+.seg.pop::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;animation:ring .9s ease-out both;animation-delay:var(--d,0ms)}
+.slot.clr{animation:clr .5s cubic-bezier(.2,.9,.3,1.2) both;animation-delay:var(--d,0ms)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -396,10 +402,12 @@ function render(){
           if(first)inner=svg(ICON[e.type])+(n>=2?`<span>${it.label}${e.span>=3&&n>=3?` <em>${dur(e.span)}</em>`:''}</span>`:'');
         }
         const lbl=e.id==='draft'?`Créneau sélectionné ${tlabel(e.start)}`:`${byId[e.type].label}${e.sub?' '+SUBS[e.sub].label:''}, ${tlabel(e.start)} à ${tlabel(e.start+e.span)}`;
+        if(fxOn()&&fx.id===e.id){cls+=' pop';style+=fxStyle()}
         cells+=`<button class="${cls}" style="grid-column:span ${n};${style}" data-e="${e.id}" aria-label="${lbl}">${inner}${isF&&last?'<span class="grip" aria-hidden="true"></span>':''}</button>`;
       }else{
-        const s=i<cur?'':(i===cur?' n':' f');
-        cells+=`<button class="slot${s}" data-i="${i}" ${i===cur?`style="--p:${((ni-cur)*100).toFixed(1)}%"`:''} aria-label="Créneau ${tlabel(i)}"></button>`;
+        const s=(i<cur?'':(i===cur?' n':' f'))+(fxOn()&&fx.from<=i&&i<fx.to?' clr':'');
+        const st2=(i===cur?`--p:${((ni-cur)*100).toFixed(1)}%;`:'')+(s.includes('clr')?fxStyle():'');
+        cells+=`<button class="slot${s}" data-i="${i}" ${st2?`style="${st2}"`:''} aria-label="Créneau ${tlabel(i)}"></button>`;
       }
     }
     if(st==='now')cells+=`<i class="nowline" style="--x:calc(6px + (100% - 12px) * ${((ni-a)/4).toFixed(4)})"></i>`;
@@ -417,13 +425,12 @@ function render(){
 
 function renderDial(){
   const sel=focus.id&&list().find(e=>e.id===focus.id);
-  let h=`<div class="dhead">${tlabel(focus.start)} – ${tlabel(focus.start+focus.span)} · ${dur(focus.span)}</div>`;
+  let h='';
   for(const it of ITEMS){
     const on=expanded===it.id, isSel=sel&&sel.type===it.id;
     h+=`<div class="prow${on?' on':''}"><button class="pill${isSel&&!sel.sub?' sel':''}" data-p="${it.id}" role="menuitem" style="--bgc:${it.bg};--fgc:${it.fg}"><span class="ic">${svg(ICON[it.id])}</span>${it.label}${it.subs&&!on?`<span class="dots">${it.subs.map(s=>`<i style="--s:${SUBS[s].bg}"></i>`).join('')}</span>`:''}</button>${on?it.subs.map(s=>`<button class="sub${isSel&&sel.sub===s?' sel':''}" data-p="${it.id}" data-s="${s}" role="menuitem" style="--bgc:${SUBS[s].bg};--fgc:${SUBS[s].fg}">${SUBS[s].label}</button>`).join(''):''}</div>`;
   }
   if(sel)h+=`<div class="prow"><button class="pill rm" data-rm="1" role="menuitem"><span class="ic">${svg(ICON.trash)}</span>Retirer</button></div>`;
-  h+=`<div class="tip">Appui long pour préciser facile ou difficile. Tirez la poignée pour étendre le créneau.</div>`;
   dial.innerHTML=h;
 }
 
@@ -450,6 +457,10 @@ function open(f){
 }
 function close(){focus=null;expanded=null;dial.hidden=true;render()}
 
+// Last edit, animated on the slot itself; a negative delay keeps the animation running across re-renders.
+let fx=null;
+const fxStyle=()=>`--d:-${Math.min(900,Date.now()-fx.t)}ms;`;
+const fxOn=()=>fx&&Date.now()-fx.t<900;
 function snapshot(){history.push({k:dkey(day),v:list().map(e=>({...e}))});if(history.length>30)history.shift()}
 let tt;
 function toast(msg,undo=true){
@@ -462,12 +473,15 @@ function apply(type,sub=null){
   const L=list().map(e=>({...e}));
   if(focus.id){const e=L.find(x=>x.id===focus.id);if(e)Object.assign(e,{type,sub,span:focus.span})}
   else L.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),type,sub,start:focus.start,span:focus.span});
-  const msg=`${byId[type].label}${sub?' · '+SUBS[sub].label:''} · ${tlabel(focus.start)}–${tlabel(focus.start+focus.span)}`;
-  const k=dkey(day);focus=null;expanded=null;dial.hidden=true;commit(k,L);toast(msg);
+  const id=focus.id||L[L.length-1].id;
+  fx={id,t:Date.now()};navigator.vibrate?.(10);
+  const k=dkey(day);focus=null;expanded=null;dial.hidden=true;commit(k,L);
 }
 function removeSel(){
   snapshot();
-  const k=dkey(day), id=focus.id;focus=null;expanded=null;dial.hidden=true;commit(k,list().filter(e=>e.id!==id));toast('Activité retirée');
+  const k=dkey(day), id=focus.id, e=list().find(x=>x.id===id);
+  if(e)fx={from:e.start,to:e.start+e.span,t:Date.now()};navigator.vibrate?.(10);
+  focus=null;expanded=null;dial.hidden=true;commit(k,list().filter(x=>x.id!==id));
 }
 
 // Slot & segment taps
@@ -571,7 +585,6 @@ $('#sback').onclick=()=>showSettings(false);
 document.querySelectorAll('.menu button').forEach(b=>b.onclick=()=>{
   if(b.dataset.v==='Réglages')return showSettings($('#settings').hidden);
   if(!$('#settings').hidden)showSettings(false);
-  toast(`${b.dataset.v} : vue à venir`,false);
 });
 $('#undo').onclick=()=>{
   const h=history.pop();if(!h)return;
@@ -644,7 +657,7 @@ function showHousehold(){
     try{
       await updateDoc(doc(fs,'households',code),{members:arrayUnion(uid)});
       await setDoc(doc(fs,'users',uid),{household:code});
-      hid=code;fillFamily();unlock();toast('Foyer rejoint : vous partagez maintenant le même agenda',false);
+      hid=code;fillFamily();unlock();
     }catch(e){er.textContent=e.code==='permission-denied'||e.code==='not-found'?'Code inconnu.':errMsg(e);busy($('#join'))}
   };
 }
@@ -715,7 +728,7 @@ form('#fDel',async()=>{
     await deleteUser(u);
   }catch(e){say('#mDel',accErr(e))}
 });
-$('#copyCode').onclick=async()=>{try{await navigator.clipboard.writeText(hid);toast('Code copié',false)}catch(e){toast('Copie impossible : sélectionne le code',false)}};
+$('#copyCode').onclick=async()=>{const b=$('#copyCode');try{await navigator.clipboard.writeText(hid);b.textContent='Copié ✓'}catch(e){b.textContent='Sélectionne le code'}setTimeout(()=>b.textContent='Copier',1800)};
 $('#logout').onclick=async()=>{if(unsub)unsub();unsub=null;hid=null;for(const k in cache)delete cache[k];history.length=0;showSettings(false);await signOut(auth)};
 
 onAuthStateChanged(auth,async user=>{
