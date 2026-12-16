@@ -51,8 +51,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .app{position:relative;z-index:1;max-width:440px;height:100%;margin:0 auto;display:flex;flex-direction:column}
 header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px}
 .nav-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--glass2);border:1px solid var(--edge);box-shadow:var(--soft);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-header .nav-btn{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
-header .nav-btn:active{opacity:.5}
+.nav-btn{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.nav-btn:active{opacity:.5}
 .title{display:flex;align-items:center;justify-content:center;gap:10px}
 .title h1{margin:0;font-size:26px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
 .title p{margin:3px 0 0;color:var(--muted);font-size:14px;font-weight:600}
@@ -868,7 +868,7 @@ async function renderStats(){
   const per=keys.map(k=>{
     const E=docs.filter(e=>e.day===k&&byId[e.type]);
     const sum=t=>E.filter(e=>t.includes(e.type)).reduce((a,e)=>a+e.span*15,0);
-    return {k,sieste:sum(['sieste']),nuit:sum(['sommeil']),pleurs:sum(['pleurs']),
+    return {k,sieste:sum(['sieste']),nuit:sum(['sommeil']),pleurs:E.filter(e=>e.type==='pleurs').length,
       easy:E.filter(e=>EASY.includes(e.sub)).length,hard:E.filter(e=>HARD.includes(e.sub)).length,
       repas:E.filter(e=>e.type==='repas').length,lait:E.filter(e=>e.type==='lait').length,n:E.length};
   });
@@ -886,14 +886,14 @@ async function renderStats(){
   $('#stBody').innerHTML=!anyData?'<p class="empty">Aucune activité notée cette semaine : les graphiques apparaîtront au fil des saisies.</p>':`
   <div class="tiles">
     <div class="tile"><b>${hm(avg(p=>p.sieste+p.nuit))}</b><span>de sommeil / jour</span></div>
-    <div class="tile"><b>${hm(avg(p=>p.pleurs))}</b><span>de pleurs / jour</span></div>
+    <div class="tile"><b>${avg(p=>p.pleurs).toFixed(1).replace('.',',')}</b><span>épisodes de pleurs / jour</span></div>
     <div class="tile"><b>${totE+totH?Math.round(totH/(totE+totH)*100):0} %</b><span>de moments difficiles</span></div>
   </div>
   <div class="card"><h2>Sommeil</h2><p class="sub2">Siestes et sommeil, en heures par jour.</p>
     <p class="leg"><span><i style="background:#8B6CF6"></i>Sommeil</span><span><i style="background:#C4A9FF"></i>Siestes</span></p>
     ${chart('cS',per.map(p=>[p.nuit,p.sieste]),Math.max(...per.map(p=>p.nuit+p.sieste)),'#8B6CF6','#C4A9FF',hm,i=>`${fd(i)} : ${hm(per[i].nuit+per[i].sieste)} (siestes ${hm(per[i].sieste)})`)}</div>
-  <div class="card"><h2>Pleurs</h2><p class="sub2">Durée totale par jour.</p>
-    ${chart('cP',per.map(p=>[p.pleurs]),Math.max(...per.map(p=>p.pleurs)),'#D9618E',null,hm,i=>`${fd(i)} : ${hm(per[i].pleurs)} de pleurs`)}</div>
+  <div class="card"><h2>Pleurs</h2><p class="sub2">Nombre d'épisodes par jour.</p>
+    ${chart('cP',per.map(p=>[p.pleurs]),Math.max(...per.map(p=>p.pleurs)),'#D9618E',null,v=>v,i=>`${fd(i)} : ${per[i].pleurs} épisode${per[i].pleurs>1?'s':''} de pleurs`)}</div>
   <div class="card"><h2>Difficultés</h2><p class="sub2">Activités notées faciles ou difficiles, par jour.</p>
     <p class="leg"><span><i style="background:#2F9E8F"></i>Facile, calme, léger</span><span><i style="background:#E07A3F"></i>Difficile, agité, intense</span></p>
     ${chart('cD',per.map(p=>[p.easy,p.hard]),Math.max(...per.map(p=>p.easy+p.hard)),'#2F9E8F','#E07A3F',v=>v,i=>`${fd(i)} : ${per[i].easy} facile(s), ${per[i].hard} difficile(s)`)}</div>
@@ -903,7 +903,7 @@ async function renderStats(){
   </div>
   <details class="tbl card" style="margin-top:14px"><summary>Voir les données</summary>
     <table><thead><tr><th>Jour</th><th>Sommeil</th><th>Siestes</th><th>Pleurs</th><th>Facile</th><th>Difficile</th></tr></thead><tbody>
-    ${per.map((p,i)=>`<tr><td>${wd(days[i])} ${days[i].getDate()}</td><td>${hm(p.nuit)}</td><td>${hm(p.sieste)}</td><td>${hm(p.pleurs)}</td><td>${p.easy}</td><td>${p.hard}</td></tr>`).join('')}
+    ${per.map((p,i)=>`<tr><td>${wd(days[i])} ${days[i].getDate()}</td><td>${hm(p.nuit)}</td><td>${hm(p.sieste)}</td><td>${p.pleurs}</td><td>${p.easy}</td><td>${p.hard}</td></tr>`).join('')}
     </tbody></table></details>`;
 }
 // Tap or hover a bar to read its value.
@@ -915,7 +915,7 @@ function showTip(b){
   document.querySelectorAll('.tip2').forEach(t=>t.remove());
   const c=b.closest('.chart'), t=document.createElement('div');t.className='tip2';t.textContent=b.dataset.tip;
   const r=b.getBoundingClientRect(), cr=c.getBoundingClientRect();
-  t.style.left=Math.max(70,Math.min(cr.width-70,r.left-cr.left+r.width/2))+'px';t.style.top=(c.querySelector('.bars').offsetTop+8)+'px';c.appendChild(t);
+  t.style.top=(c.querySelector('.bars').offsetTop+8)+'px';c.appendChild(t);const hw=t.offsetWidth/2;t.style.left=Math.max(hw,Math.min(cr.width-hw,r.left-cr.left+r.width/2))+'px';
 }
 
 // ---------- Sign-in and shared household ----------
