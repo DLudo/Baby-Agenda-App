@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agenda bébé</title>
+<meta name="claude:search" content="Prototype mobile, avec une vue Réglages pour choisir l'apparence auto, jour ou nuit, d'un agenda journalier pour bébé, inspiré d'un agenda du sommeil. Chaque heure compte quatre créneaux de quinze minutes ; un appui ouvre un menu rapide (repas, sieste, lait, coucher, lever, pleurs, somnolence) et un appui long révèle les niveaux facile ou difficile. Style apaisant crème et lavande, avec halos, dégradés doux et cartes translucides.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#FBF1EA,#17132B);
+--ink:light-dark(#1F1A2E,#F3EEFB);
+--muted:light-dark(#7A7190,#A9A1C4);
+--glass:light-dark(rgba(255,255,255,.55),rgba(255,255,255,.06));
+--glass2:light-dark(rgba(255,255,255,.78),rgba(255,255,255,.10));
+--edge:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.10));
+--slotPast:light-dark(rgba(255,255,255,.80),rgba(255,255,255,.09));
+--slotFut:light-dark(rgba(214,198,238,.30),rgba(255,255,255,.025));
+--rowFut:light-dark(rgba(255,255,255,.22),rgba(255,255,255,.025));
+--accent:#8B6CF6;
+--accent2:#C4A9FF;
+--card:light-dark(#FFFFFF,#2A2445);
+--shadow:0 18px 40px -22px light-dark(rgba(120,80,150,.45),rgba(0,0,0,.7));
+--soft:0 8px 24px -14px light-dark(rgba(120,80,150,.35),rgba(0,0,0,.6));
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+html:root[data-mode=light]{color-scheme:light!important}html:root[data-mode=dark]{color-scheme:dark!important}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,"SF Pro Text",system-ui,sans-serif;overflow:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:
+ radial-gradient(42vmax 34vmax at 8% 2%,light-dark(rgba(201,178,255,.55),rgba(120,90,220,.28)),transparent 70%),
+ radial-gradient(38vmax 30vmax at 100% 28%,light-dark(rgba(255,196,160,.55),rgba(255,150,120,.10)),transparent 70%),
+ radial-gradient(46vmax 36vmax at 0% 78%,light-dark(rgba(255,214,226,.6),rgba(200,110,170,.12)),transparent 70%),
+ radial-gradient(40vmax 30vmax at 95% 100%,light-dark(rgba(214,196,255,.6),rgba(110,90,230,.22)),transparent 70%)}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.app{position:relative;max-width:440px;height:100%;margin:0 auto;display:flex;flex-direction:column}
+header{padding:max(16px,env(safe-area-inset-top)) 16px 10px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px}
+.nav-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--glass2);border:1px solid var(--edge);box-shadow:var(--soft);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.title{display:flex;align-items:center;justify-content:center;gap:10px}
+.title h1{margin:0;font-size:26px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.title p{margin:3px 0 0;color:var(--muted);font-size:14px;font-weight:600}
+.mascot{width:52px;height:52px;flex:none;filter:drop-shadow(0 8px 14px rgba(139,108,246,.35))}
+.note{margin:2px 16px 10px;padding:8px 8px 8px 14px;border-radius:16px;background:var(--glass);border:1px solid var(--edge);color:var(--muted);font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.note button{color:var(--accent);font-weight:700;padding:6px 8px}
+.note[hidden]{display:none}
+
+.scroller{position:relative;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px 14px 130px;scroll-behavior:smooth}
+#rows{position:relative;display:grid;gap:8px}
+.row{display:grid;grid-template-columns:48px minmax(0,1fr);gap:6px}
+.lab{border-radius:16px;display:grid;place-items:center;align-content:center;font-weight:700;font-size:14px;background:var(--glass);border:1px solid var(--edge)}
+.lab small{font-size:11px;font-weight:700;opacity:.9}
+.track{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:6px;border-radius:18px;background:var(--glass);border:1px solid var(--edge);box-shadow:var(--soft);min-height:60px}
+.row.fut .lab,.row.fut .track{background:var(--rowFut);box-shadow:none;border-color:light-dark(rgba(255,255,255,.5),rgba(255,255,255,.05))}
+.row.fut .lab{color:var(--muted)}
+.row.now .track{background:var(--glass2)}
+.row.now .lab{background:linear-gradient(160deg,var(--accent2),var(--accent));color:#fff;border-color:rgba(255,255,255,.5);box-shadow:0 10px 24px -8px rgba(139,108,246,.7)}
+.slot{position:relative;border-radius:13px;min-height:46px;background:var(--slotPast);overflow:hidden;touch-action:manipulation;transition:transform .15s,background .2s}
+.slot.f,.slot.n{background:var(--slotFut);box-shadow:inset 0 0 0 1px light-dark(rgba(255,255,255,.55),rgba(255,255,255,.04))}
+.slot:hover{background:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.14))}
+.slot:active{transform:scale(.95)}
+.slot.n::before{content:"";position:absolute;inset:0;width:var(--p);background:linear-gradient(90deg,var(--slotPast),light-dark(rgba(220,205,255,.9),rgba(139,108,246,.3)))}
+.nowline{position:absolute;top:2px;bottom:2px;width:2px;margin-left:-1px;border-radius:2px;background:var(--accent);pointer-events:none;z-index:3;left:var(--x);box-shadow:0 0 12px 2px rgba(139,108,246,.55)}
+.nowline::before{content:"";position:absolute;top:-4px;left:-4px;width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px light-dark(#fff,#2A2445),0 0 14px 4px rgba(139,108,246,.5)}
+
+.seg{position:relative;border-radius:13px;min-height:46px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;font-weight:700;font-size:14px;color:var(--fgc);
+ background:radial-gradient(120% 90% at 25% 10%,rgba(255,255,255,.65),transparent 55%),linear-gradient(165deg,color-mix(in srgb,var(--bgc) 70%,#fff),var(--bgc));
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -2px 6px color-mix(in srgb,var(--bgc) 60%,#000 8%),0 8px 18px -8px color-mix(in srgb,var(--bgc) 90%,transparent);
+ touch-action:manipulation;white-space:nowrap;overflow:hidden}
+.seg span{overflow:hidden;text-overflow:ellipsis}
+.seg em{font-style:normal;opacity:.7;font-weight:600}
+.seg.cl{border-top-left-radius:5px;border-bottom-left-radius:5px}
+.seg.cr{border-top-right-radius:5px;border-bottom-right-radius:5px}
+.seg.draft{background:var(--glass2);color:var(--ink);box-shadow:0 0 0 2px var(--accent),0 0 22px -2px rgba(139,108,246,.55)}
+.seg.foc{box-shadow:0 0 0 2px light-dark(#fff,#2A2445),0 0 0 4px var(--accent),0 0 24px -2px rgba(139,108,246,.55);overflow:visible}
+.grip{position:absolute;right:-10px;top:50%;width:22px;height:38px;margin-top:-19px;border-radius:11px;background:linear-gradient(160deg,var(--accent2),var(--accent));color:#fff;display:grid;place-items:center;touch-action:none;cursor:ew-resize;z-index:4;border:2px solid light-dark(#fff,#2A2445);box-shadow:0 6px 14px -4px rgba(139,108,246,.8)}
+.grip::before{content:"";width:2px;height:14px;border-left:2px solid currentColor;border-right:2px solid currentColor;padding:0 2px;box-sizing:content-box;opacity:.9}
+
+#dial{position:absolute;left:68px;z-index:10;display:grid;gap:8px;justify-items:start;padding:14px;border-radius:28px;background:light-dark(rgba(255,250,247,.72),rgba(36,30,62,.78));border:1px solid var(--edge);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);box-shadow:0 30px 60px -24px light-dark(rgba(120,80,150,.55),rgba(0,0,0,.8));user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;max-width:calc(100% - 82px);transform-origin:top left;animation:pop .22s cubic-bezier(.2,.8,.2,1)}
+#dial[hidden]{display:none}
+#dial.dim{opacity:.2;pointer-events:none;transition:opacity .15s}
+@keyframes pop{from{opacity:0;transform:scale(.95) translateY(-6px)}}
+.dhead{font-size:13px;font-weight:600;color:var(--muted);padding:0 6px 2px}
+.prow{display:flex;align-items:stretch;border-radius:999px;max-width:100%}
+.pill{display:flex;align-items:center;gap:10px;height:46px;padding:0 18px 0 5px;border-radius:999px;background:var(--glass2);border:1px solid var(--edge);color:var(--ink);font-weight:700;font-size:15px;touch-action:manipulation;box-shadow:var(--soft)}
+.pill .ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--fgc);background:radial-gradient(90% 80% at 30% 20%,rgba(255,255,255,.8),transparent 60%),linear-gradient(160deg,color-mix(in srgb,var(--bgc) 65%,#fff),var(--bgc));box-shadow:0 4px 10px -4px var(--bgc)}
+.pill .ic svg.i{width:19px;height:19px}
+.pill .dots{display:flex;gap:3px;margin-left:2px}
+.pill .dots i{width:6px;height:6px;border-radius:50%;background:var(--s)}
+.prow.on .pill{border-radius:999px 0 0 999px;padding-right:12px;border-right:0}
+.sub{height:46px;padding:0 16px;font-weight:700;font-size:15px;color:var(--fgc);background:linear-gradient(160deg,color-mix(in srgb,var(--bgc) 65%,#fff),var(--bgc));box-shadow:inset 0 1px 0 rgba(255,255,255,.6);animation:slide .18s ease-out}
+.sub:last-child{border-radius:0 999px 999px 0}
+.sub.sel,.pill.sel{box-shadow:inset 0 0 0 2px var(--accent)}
+@keyframes slide{from{opacity:0;transform:translateX(-10px)}}
+.pill.rm{color:#C23E4A}
+.pill.rm .ic{background:#FCE4E6;color:#C23E4A;box-shadow:none}
+.tip{font-size:13px;font-weight:500;color:var(--muted);padding:2px 6px 0;max-width:260px}
+
+.menu{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:7px;border-radius:999px;background:light-dark(rgba(255,255,255,.66),rgba(36,30,62,.72));border:1px solid var(--edge);backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);box-shadow:var(--shadow);z-index:20}
+.menu button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:74px;height:54px;border-radius:27px;font-size:12px;font-weight:600;color:var(--muted);transition:background .2s,color .2s}
+.menu button:hover{color:var(--ink)}
+.menu button.act{background:light-dark(#1F1A2E,#F3EEFB);color:light-dark(#fff,#1F1A2E)}
+#toast{position:absolute;left:16px;right:16px;bottom:100px;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 10px 10px 18px;border-radius:20px;background:rgba(31,26,46,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#fff;font-weight:600;font-size:14px;box-shadow:var(--shadow);transition:opacity .2s,transform .2s}
+#toast.hide{opacity:0;transform:translateY(10px);pointer-events:none}
+#toast button{color:#D3C2FF;font-weight:700;padding:8px 10px;min-height:40px}
+
+#settings{flex:1;padding:4px 16px 130px;overflow-y:auto}
+#settings[hidden],header[hidden],.scroller[hidden]{display:none}
+.shead{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px;padding:max(16px,env(safe-area-inset-top)) 0 20px}
+.shead h1{margin:0;text-align:center;font-size:28px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.card{background:var(--glass);border:1px solid var(--edge);border-radius:26px;padding:18px;box-shadow:var(--shadow);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.card h2{margin:0 0 4px;font-size:17px;font-weight:700}
+.card p{margin:0 0 14px;color:var(--muted);font-size:14px}
+.seg-ctl{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;border-radius:999px;background:light-dark(rgba(231,220,245,.6),rgba(0,0,0,.25))}
+.seg-ctl::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);border-radius:999px;background:light-dark(#fff,#3E3768);box-shadow:0 6px 16px -6px rgba(120,80,150,.5);transform:translateX(calc(100% * var(--k,0)));transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.seg-ctl button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:6px;height:48px;border-radius:999px;font-weight:700;font-size:15px;color:var(--muted)}
+.seg-ctl button[aria-checked=true]{color:var(--ink)}
+.seg-ctl svg.i{width:18px;height:18px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <button class="nav-btn" id="prev" aria-label="Jour précédent"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="title">
+      <svg class="mascot" viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="mg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4D9FF"/><stop offset="1" stop-color="#A994F7"/></linearGradient>
+          <radialGradient id="mh" cx=".35" cy=".25" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+        </defs>
+        <ellipse cx="32" cy="44" rx="29" ry="9" fill="none" stroke="#FFD0B8" stroke-width="2.5" opacity=".7"/><ellipse cx="32" cy="57" rx="20" ry="4" fill="#8B6CF6" opacity=".18"/>
+        <path d="M12 38c-4-12 4-26 18-27 9-1 13 3 17 2 7-1 12 6 10 14 4 6 2 17-8 20-6 3-17 3-24 2-8-1-11-5-13-11Z" fill="url(#mg)"/>
+        <path d="M12 38c-4-12 4-26 18-27 9-1 13 3 17 2 7-1 12 6 10 14 4 6 2 17-8 20-6 3-17 3-24 2-8-1-11-5-13-11Z" fill="url(#mh)"/>
+        <path d="M23 35q3 3 6 0M37 35q3 3 6 0" stroke="#2B2546" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+        <path d="M30 42q3 2 6 0" stroke="#2B2546" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+        <ellipse cx="21" cy="41" rx="3.5" ry="2" fill="#FFB3C6" opacity=".8"/><ellipse cx="45" cy="41" rx="3.5" ry="2" fill="#FFB3C6" opacity=".8"/>
+      </svg>
+      <div><h1 id="dayName">Aujourd'hui</h1><p id="dayDate">–</p></div>
+    </div>
+    <button class="nav-btn" id="next" aria-label="Jour suivant"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  </header>
+  <div class="note" id="note" hidden><span>Journée pré-remplie à titre d'exemple</span><button id="clearSeed">Effacer</button></div>
+  <main class="scroller" id="scroller">
+    <div id="rows"></div>
+    <div id="dial" hidden role="menu" aria-label="Actions du créneau"></div>
+  </main>
+  <section id="settings" hidden aria-labelledby="stitle">
+    <div class="shead"><button class="nav-btn" id="sback" aria-label="Retour à l'agenda"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="stitle">Réglages</h1><span></span></div>
+    <div class="card">
+      <h2>Apparence</h2>
+      <p>Auto suit le réglage de l'appareil.</p>
+      <div class="seg-ctl" id="mode" role="radiogroup" aria-label="Apparence">
+        <button role="radio" data-m="auto"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16A8 8 0 0 0 12 4Z" fill="currentColor"/></svg>Auto</button>
+        <button role="radio" data-m="light"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>Jour</button>
+        <button role="radio" data-m="dark"><svg class="i" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10Z"/></svg>Nuit</button>
+      </div>
+    </div>
+  </section>
+  <nav class="menu" aria-label="Menu principal">
+    <button data-v="Statistiques"><svg class="i" viewBox="0 0 24 24"><path d="M5 20v-8M12 20V5M19 20v-5"/></svg>Stats</button>
+    <button data-v="Fiche bébé"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="6.5" r="3"/><path d="M6 11.5l6 2 6-2M12 13.5v3.5M8.5 21l3.5-4 3.5 4"/></svg>Bébé</button>
+    <button data-v="Réglages"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Réglages</button>
+  </nav>
+  <div id="toast" class="hide" role="status"><span id="toastMsg"></span><button id="undo">Annuler</button></div>
+</div>
+
+<script>
+{
+const ICON={
+  repas:'M4 11h16a8 8 0 0 1-16 0ZM12 4v4M8 5.5l1 2.5M16 5.5l-1 2.5',
+  sieste:'M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10Z',
+  lait:'M9 3h6M10 3v3L8 9v10a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V9l-2-3V3M8 13h8',
+  coucher:'M3 19V7M3 15h18v4M21 15v-2a3 3 0 0 0-3-3h-7v5M7 13a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z',
+  lever:'M3 19h18M7 19a5 5 0 0 1 10 0M12 6v3M5.5 11l1.8 1.3M18.5 11l-1.8 1.3M9.5 3.5 12 6l2.5-2.5',
+  pleurs:'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z',
+  somnolence:'M4 9h5l-5 6h5M13 4h4l-4 5h4M13 14h6l-6 6h6',
+  trash:'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'
+};
+const ITEMS=[
+  {id:'repas',label:'Repas',bg:'#FFC9A6',fg:'#6E3511',subs:['facile','difficile']},
+  {id:'sieste',label:'Sieste',bg:'#CDBEFF',fg:'#35236F',subs:['facile','difficile']},
+  {id:'lait',label:'Lait',bg:'#C3E4FF',fg:'#17466E',subs:['facile','difficile']},
+  {id:'coucher',label:'Coucher',bg:'#A99CF2',fg:'#1F1659',subs:['facile','difficile']},
+  {id:'lever',label:'Lever',bg:'#FFE6A1',fg:'#5E4500'},
+  {id:'pleurs',label:'Pleurs',bg:'#FFBACB',fg:'#6E1230',subs:['leger','intense']},
+  {id:'somnolence',label:'Somnolence',bg:'#C2EBDB',fg:'#17513C'}
+];
+const SUBS={
+  facile:{label:'Facile',bg:'#93DDB2',fg:'#0E4A2A'},
+  difficile:{label:'Difficile',bg:'#F29097',fg:'#5E1018'},
+  leger:{label:'Léger',bg:'#93DDB2',fg:'#0E4A2A'},
+  intense:{label:'Intense',bg:'#F29097',fg:'#5E1018'}
+};
+const byId=Object.fromEntries(ITEMS.map(x=>[x.id,x]));
+const START=7, SLOTS=96, KEY='agenda-bebe-v1';
+const $=s=>document.querySelector(s);
+const rowsEl=$('#rows'), dial=$('#dial'), scroller=$('#scroller');
+const svg=(d,cls='i')=>`<svg class="${cls}" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const tlabel=i=>{const m=START*60+i*15;return `${pad(Math.floor(m/60)%24)}:${pad(m%60)}`};
+const dur=n=>{const m=n*15,h=Math.floor(m/60);return h?(m%60?`${h}h${pad(m%60)}`:`${h}h`):`${m} min`};
+
+let db={days:{},seed:null};
+try{const raw=localStorage.getItem(KEY);if(raw)db=JSON.parse(raw)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+
+// Agenda day starts at 7:00: before that, we are still on the previous day's sheet.
+function agendaToday(){const n=new Date();const d=new Date(n.getFullYear(),n.getMonth(),n.getDate());if(n.getHours()<START)d.setDate(d.getDate()-1);return d}
+let day=agendaToday();
+let focus=null, expanded=null, history=[], dragging=null;
+
+const list=()=>db.days[dkey(day)]||(db.days[dkey(day)]=[]);
+function nowIndex(){
+  const t=agendaToday(), diff=Math.round((day-t)/864e5);
+  if(diff<0)return SLOTS; if(diff>0)return -1;
+  const n=new Date();let m=n.getHours()*60+n.getMinutes()+n.getSeconds()/60-START*60;if(m<0)m+=1440;
+  return m/15;
+}
+
+// Sample morning, only on very first visit and only for what is already past.
+if(!db.seed&&!Object.keys(db.days).length){
+  const ni=nowIndex(), k=dkey(day);
+  const s=[['lever',0,1,null],['lait',1,2,'facile'],['somnolence',7,1,null],['sieste',8,5,'facile'],['repas',14,2,'difficile'],['pleurs',17,1,'leger'],['lait',20,2,'facile'],['sieste',24,6,'difficile']]
+    .filter(x=>x[1]+x[2]<=ni).map((x,j)=>({id:'s'+j,type:x[0],start:x[1],span:x[2],sub:x[3]}));
+  if(s.length){db.days[k]=s;db.seed=k;save()}
+}
+
+function maxSpan(start,exclude){
+  let lim=SLOTS;for(const e of list())if(e.id!==exclude&&e.start>start)lim=Math.min(lim,e.start);
+  return lim-start;
+}
+
+function view(){
+  let v=list().map(e=>focus&&focus.id===e.id?{...e,span:focus.span}:e);
+  if(focus&&!focus.id)v.push({id:'draft',start:focus.start,span:focus.span});
+  return v;
+}
+
+function render(){
+  const ni=nowIndex(), cur=Math.floor(ni), v=view(), cover=new Array(SLOTS).fill(null);
+  for(const e of v)for(let i=e.start;i<e.start+e.span&&i<SLOTS;i++)cover[i]=e;
+  let h='';
+  for(let r=0;r<24;r++){
+    const hr=(START+r)%24, a=r*4, b=a+4;
+    const st=cur>=a&&cur<b?'now':(b<=ni?'past':'fut');
+    let cells='';
+    for(let i=a;i<b;i++){
+      const e=cover[i];
+      if(e){
+        if(i!==e.start&&i!==a)continue;
+        const end=Math.min(e.start+e.span,b), n=end-i, first=i===e.start, last=end===e.start+e.span;
+        const isF=focus&&(e.id==='draft'||e.id===focus.id);
+        let cls='seg'+(i>e.start?' cl':'')+(e.start+e.span>b?' cr':'')+(e.id==='draft'?' draft':'')+(isF&&e.id!=='draft'?' foc':'');
+        let style='', inner='';
+        if(e.id!=='draft'){
+          const it=byId[e.type], sb=e.sub&&SUBS[e.sub];
+          style=`--bgc:${sb?sb.bg:it.bg};--fgc:${sb?sb.fg:it.fg};`;
+          if(first)inner=svg(ICON[e.type])+(n>=2?`<span>${it.label}${e.span>=3&&n>=3?` <em>${dur(e.span)}</em>`:''}</span>`:'');
+        }
+        const lbl=e.id==='draft'?`Créneau sélectionné ${tlabel(e.start)}`:`${byId[e.type].label}${e.sub?' '+SUBS[e.sub].label:''}, ${tlabel(e.start)} à ${tlabel(e.start+e.span)}`;
+        cells+=`<button class="${cls}" style="grid-column:span ${n};${style}" data-e="${e.id}" aria-label="${lbl}">${inner}${isF&&last?'<span class="grip" aria-hidden="true"></span>':''}</button>`;
+      }else{
+        const s=i<cur?'':(i===cur?' n':' f');
+        cells+=`<button class="slot${s}" data-i="${i}" ${i===cur?`style="--p:${((ni-cur)*100).toFixed(1)}%"`:''} aria-label="Créneau ${tlabel(i)}"></button>`;
+      }
+    }
+    if(st==='now')cells+=`<i class="nowline" style="--x:calc(6px + (100% - 12px) * ${((ni-a)/4).toFixed(4)})"></i>`;
+    const n=new Date();
+    h+=`<div class="row ${st}" data-r="${r}"><div class="lab">${hr}h${st==='now'?`<small>${pad(n.getHours())}:${pad(n.getMinutes())}</small>`:''}</div><div class="track">${cells}</div></div>`;
+  }
+  rowsEl.innerHTML=h;
+  // header
+  const diff=Math.round((day-agendaToday())/864e5);
+  const wd=day.toLocaleDateString('fr-FR',{weekday:'long'});
+  $('#dayName').textContent=diff===0?"Aujourd'hui":diff===-1?'Hier':diff===1?'Demain':wd[0].toUpperCase()+wd.slice(1);
+  $('#dayDate').textContent=`${pad(day.getDate())}/${pad(day.getMonth()+1)}/${day.getFullYear()}`;
+  $('#note').hidden=db.seed!==dkey(day);
+  if(focus)placeDial();
+}
+
+function renderDial(){
+  const sel=focus.id&&list().find(e=>e.id===focus.id);
+  let h=`<div class="dhead">${tlabel(focus.start)} – ${tlabel(focus.start+focus.span)} · ${dur(focus.span)}</div>`;
+  for(const it of ITEMS){
+    const on=expanded===it.id, isSel=sel&&sel.type===it.id;
+    h+=`<div class="prow${on?' on':''}"><button class="pill${isSel&&!sel.sub?' sel':''}" data-p="${it.id}" role="menuitem" style="--bgc:${it.bg};--fgc:${it.fg}"><span class="ic">${svg(ICON[it.id])}</span>${it.label}${it.subs&&!on?`<span class="dots">${it.subs.map(s=>`<i style="--s:${SUBS[s].bg}"></i>`).join('')}</span>`:''}</button>${on?it.subs.map(s=>`<button class="sub${isSel&&sel.sub===s?' sel':''}" data-p="${it.id}" data-s="${s}" role="menuitem" style="--bgc:${SUBS[s].bg};--fgc:${SUBS[s].fg}">${SUBS[s].label}</button>`).join(''):''}</div>`;
+  }
+  if(sel)h+=`<div class="prow"><button class="pill rm" data-rm="1" role="menuitem"><span class="ic">${svg(ICON.trash)}</span>Retirer</button></div>`;
+  h+=`<div class="tip">Appui long pour préciser facile ou difficile. Tirez la poignée pour étendre le créneau.</div>`;
+  dial.innerHTML=h;
+}
+
+function placeDial(){
+  const rs=rowsEl.children, last=rs[Math.floor((focus.start+focus.span-1)/4)], first=rs[Math.floor(focus.start/4)];
+  if(!last)return;
+  dial.hidden=false;
+  const o=rowsEl.offsetTop, ft=o+first.offsetTop, dh=dial.offsetHeight, below=o+last.offsetTop+last.offsetHeight+6;
+  const viewBottom=scroller.scrollTop+scroller.clientHeight-100;
+  const top=(below+dh>viewBottom&&ft-dh-6>=scroller.scrollTop)||below+dh>o+rowsEl.offsetHeight+100?ft-dh-6:below;
+  dial.style.top=top+'px';
+  return {top,dh};
+}
+
+function open(f){
+  focus=f;expanded=null;renderDial();render();
+  const p=placeDial();
+  if(p&&!dragging){
+    const r=rowsEl.children[Math.floor(focus.start/4)], rt=rowsEl.offsetTop+r.offsetTop;
+    const lo=Math.min(p.top,rt)-12, hi=Math.max(p.top+p.dh,rt+r.offsetHeight)+110;
+    if(lo<scroller.scrollTop)scroller.scrollTop=lo;
+    else if(hi>scroller.scrollTop+scroller.clientHeight)scroller.scrollTop=Math.min(hi-scroller.clientHeight,lo);
+  }
+}
+function close(){focus=null;expanded=null;dial.hidden=true;render()}
+
+function snapshot(){history.push({k:dkey(day),v:JSON.stringify(list())});if(history.length>30)history.shift()}
+let tt;
+function toast(msg,undo=true){
+  $('#toastMsg').textContent=msg;$('#undo').hidden=!undo;
+  $('#toast').classList.remove('hide');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.add('hide'),3800);
+}
+function touchSeed(){if(db.seed===dkey(day))db.seed='done'}
+
+function apply(type,sub=null){
+  snapshot();touchSeed();
+  const L=list();
+  if(focus.id){const e=L.find(x=>x.id===focus.id);Object.assign(e,{type,sub,span:focus.span})}
+  else L.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),type,sub,start:focus.start,span:focus.span});
+  L.sort((a,b)=>a.start-b.start);
+  const msg=`${byId[type].label}${sub?' · '+SUBS[sub].label:''} · ${tlabel(focus.start)}–${tlabel(focus.start+focus.span)}`;
+  save();close();toast(msg);
+}
+function removeSel(){
+  snapshot();touchSeed();
+  const k=dkey(day);db.days[k]=list().filter(e=>e.id!==focus.id);save();close();toast('Activité retirée');
+}
+
+// Slot & segment taps
+let swallow=false;
+rowsEl.addEventListener('click',ev=>{
+  if(swallow){swallow=false;return}
+  const s=ev.target.closest('.slot'), g=ev.target.closest('.seg');
+  if(s){open({start:+s.dataset.i,span:1,id:null});return}
+  if(g&&!focus){const e=list().find(x=>x.id===g.dataset.e);if(e)open({start:e.start,span:e.span,id:e.id})}
+});
+// Outside tap closes the dial and restores the slot
+document.addEventListener('pointerdown',ev=>{
+  if(!focus||dragging)return;
+  const t=ev.target;
+  if(dial.contains(t)||t.closest('.grip')||t.closest('.seg.draft,.seg.foc')||t.closest('#toast'))return;
+  close();swallow=!!t.closest('#rows');setTimeout(()=>swallow=false,450);
+},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&focus)close()});
+
+// Dial: tap applies, long press reveals sub attributes
+let lp=null, longFired=false;
+dial.addEventListener('pointerdown',ev=>{
+  const p=ev.target.closest('.pill[data-p]');if(!p)return;
+  const it=byId[p.dataset.p];longFired=false;
+  if(!it.subs)return;
+  lp=setTimeout(()=>{longFired=true;expanded=expanded===it.id?null:it.id;renderDial();navigator.vibrate?.(12)},420);
+});
+['pointerup','pointercancel','pointerleave'].forEach(t=>dial.addEventListener(t,()=>clearTimeout(lp)));
+dial.addEventListener('contextmenu',e=>e.preventDefault());
+dial.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.rm)return removeSel();
+  if(b.dataset.s)return apply(b.dataset.p,b.dataset.s);
+  if(b.dataset.p){if(longFired){longFired=false;return}apply(b.dataset.p)}
+});
+dial.addEventListener('keydown',ev=>{
+  const p=ev.target.closest('.pill[data-p]');
+  if(p&&ev.key==='ArrowRight'&&byId[p.dataset.p].subs){expanded=p.dataset.p;renderDial();dial.querySelector(`.sub[data-p="${p.dataset.p}"]`)?.focus()}
+});
+
+// Drag the grip to stretch the focused slot (can flow into following hours)
+let auto=0, lastPt=null;
+function slotAt(x,y){
+  let row=null;
+  for(const r of rowsEl.children){const b=r.getBoundingClientRect();if(y>=b.top-4&&y<=b.bottom+4){row=r;break}}
+  if(!row)return null;
+  const tr=row.querySelector('.track').getBoundingClientRect();
+  const c=Math.max(0,Math.min(3,Math.floor((x-tr.left-6)/((tr.width-12)/4))));
+  return +row.dataset.r*4+c;
+}
+function dragTo(x,y){
+  const i=slotAt(x,y);if(i==null)return;
+  const span=Math.max(1,Math.min(i-focus.start+1,maxSpan(focus.start,focus.id)));
+  if(span!==focus.span){focus.span=span;renderDial();render();navigator.vibrate?.(5)}
+}
+function autoScroll(){
+  if(!dragging)return;
+  const r=scroller.getBoundingClientRect();
+  if(lastPt){
+    const dy=lastPt.y>r.bottom-110?8:lastPt.y<r.top+40?-8:0;
+    if(dy){scroller.scrollTop+=dy;dragTo(lastPt.x,lastPt.y)}
+  }
+  auto=requestAnimationFrame(autoScroll);
+}
+rowsEl.addEventListener('pointerdown',ev=>{
+  if(!ev.target.closest('.grip'))return;
+  ev.preventDefault();ev.stopPropagation();
+  dragging=true;dial.classList.add('dim');scroller.style.scrollBehavior='auto';lastPt={x:ev.clientX,y:ev.clientY};
+  auto=requestAnimationFrame(autoScroll);
+});
+window.addEventListener('pointermove',ev=>{if(!dragging)return;ev.preventDefault();lastPt={x:ev.clientX,y:ev.clientY};dragTo(ev.clientX,ev.clientY)},{passive:false});
+const endDrag=()=>{if(!dragging)return;dragging=false;dial.classList.remove('dim');cancelAnimationFrame(auto);scroller.style.scrollBehavior='';swallow=true;setTimeout(()=>swallow=false,300);placeDial()};
+window.addEventListener('pointerup',endDrag);window.addEventListener('pointercancel',endDrag);
+
+// Header, menu, undo
+const go=d=>{if(focus)close();day=new Date(day.getFullYear(),day.getMonth(),day.getDate()+d);render();scrollToNow()};
+$('#prev').onclick=()=>go(-1);$('#next').onclick=()=>go(1);
+// Settings view: appearance segmented control (auto / day / night)
+const MODES=['auto','light','dark'];
+function setMode(m,store=true){
+  if(m==='auto')document.documentElement.removeAttribute('data-mode');else document.documentElement.setAttribute('data-mode',m);
+  $('#mode').style.setProperty('--k',MODES.indexOf(m));
+  $('#mode').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-checked',b.dataset.m===m);b.tabIndex=b.dataset.m===m?0:-1});
+  if(store)try{localStorage.setItem(KEY+'-mode',m)}catch(e){}
+}
+let mode='auto';try{mode=localStorage.getItem(KEY+'-mode')||'auto'}catch(e){}
+setMode(MODES.includes(mode)?mode:'auto',false);
+$('#mode').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)});
+$('#mode').addEventListener('keydown',e=>{
+  const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;
+  const cur=MODES.indexOf(document.documentElement.getAttribute('data-mode')||'auto'), m=MODES[(cur+d+3)%3];
+  setMode(m);$('#mode').querySelector(`[data-m="${m}"]`).focus();
+});
+function showSettings(on){
+  if(focus)close();
+  $('#settings').hidden=!on;$('header').hidden=on;scroller.hidden=on;
+  if(on)$('#note').hidden=true;else{render();scrollToNow()}
+  document.querySelector('.menu [data-v="Réglages"]').classList.toggle('act',on);
+}
+$('#sback').onclick=()=>showSettings(false);
+document.querySelectorAll('.menu button').forEach(b=>b.onclick=()=>{
+  if(b.dataset.v==='Réglages')return showSettings($('#settings').hidden);
+  if(!$('#settings').hidden)showSettings(false);
+  toast(`${b.dataset.v} : vue à venir`,false);
+});
+$('#undo').onclick=()=>{
+  const h=history.pop();if(!h)return;
+  db.days[h.k]=JSON.parse(h.v);save();if(focus)close();else render();
+  $('#toast').classList.add('hide');
+};
+$('#clearSeed').onclick=()=>{snapshot();db.days[db.seed]=[];db.seed='done';save();render();toast('Exemples effacés')};
+
+function scrollToNow(){
+  const ni=nowIndex(), r=rowsEl.children[Math.max(0,Math.min(23,Math.floor(ni/4)))];
+  scroller.style.scrollBehavior='auto';
+  scroller.scrollTop=ni<0||ni>=SLOTS?0:Math.max(0,r.offsetTop-scroller.clientHeight*.3);
+  scroller.style.scrollBehavior='';
+}
+render();scrollToNow();
+setInterval(()=>{if(!dragging)render()},30000);
+}
+</script>
+</body>
+</html>
