@@ -578,24 +578,37 @@ function showHousehold(){
   </div>`);
   const uid=auth.currentUser.uid, er=$('#herr');
   $('#out2').onclick=()=>signOut(auth);
+  const busy=(b,t)=>{gate.querySelectorAll('button').forEach(x=>x.disabled=!!t);if(t){b.dataset.l=b.textContent;b.textContent=t}else if(b.dataset.l)b.textContent=b.dataset.l};
   $('#mk').onclick=async()=>{
-    er.textContent='';
+    er.textContent='';busy($('#mk'),'Création…');
     try{
       const ref=doc(collection(fs,'households'));
       await setDoc(ref,{members:[uid],createdBy:uid,createdAt:serverTimestamp()});
       await setDoc(doc(fs,'users',uid),{household:ref.id});
-      hid=ref.id;fillFamily();unlock();
-    }catch(e){er.textContent=errMsg(e)}
+      hid=ref.id;fillFamily();showCreated();
+    }catch(e){er.textContent=errMsg(e);busy($('#mk'))}
   };
   $('#join').onclick=async()=>{
     const code=$('#jc').value.trim();er.textContent='';
     if(!/^[A-Za-z0-9]{10,40}$/.test(code)){er.textContent='Ce code ne semble pas valide.';return}
+    busy($('#join'),'Connexion au foyer…');
     try{
       await updateDoc(doc(fs,'households',code),{members:arrayUnion(uid)});
       await setDoc(doc(fs,'users',uid),{household:code});
-      hid=code;fillFamily();unlock();
-    }catch(e){er.textContent=e.code==='permission-denied'||e.code==='not-found'?'Code inconnu.':errMsg(e)}
+      hid=code;fillFamily();unlock();toast('Foyer rejoint : vous partagez maintenant le même agenda',false);
+    }catch(e){er.textContent=e.code==='permission-denied'||e.code==='not-found'?'Code inconnu.':errMsg(e);busy($('#join'))}
   };
+}
+
+function showCreated(){
+  lock(`${MASCOT}<h1>Foyer créé</h1><p class="lead">Envoyez ce code à l'autre parent : il le collera après avoir créé son compte. Vous le retrouverez dans Réglages.</p>
+  <div class="card">
+    <div class="code"><output id="newCode"></output><button class="btn ghost" id="cp2">Copier</button></div>
+    <button class="btn" id="go">Ouvrir l'agenda</button>
+  </div>`);
+  $('#newCode').textContent=hid;
+  $('#cp2').onclick=async()=>{try{await navigator.clipboard.writeText(hid);$('#cp2').textContent='Copié ✓'}catch(e){$('#cp2').textContent='Sélectionne le code'}};
+  $('#go').onclick=unlock;
 }
 
 function fillFamily(){
