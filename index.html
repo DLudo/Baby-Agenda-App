@@ -778,10 +778,20 @@ function showView(v){
   if(v==='stats')renderStats();
   if(v==='chat'){renderChat(true);markRead()}
 }
-const showSettings=on=>showView(on?'settings':'agenda');
-$('#sback').onclick=()=>showView('agenda');
-document.querySelectorAll('.vback').forEach(b=>b.onclick=()=>showView('agenda'));
-document.querySelectorAll('.menu button').forEach(b=>b.onclick=()=>showView(cv===VIEWS[b.dataset.v]?'agenda':VIEWS[b.dataset.v]));
+// Browser history: the agenda is the base page and any other view sits one step above it,
+// so the iOS edge swipe (or Android back) returns to the agenda. Switching between views replaces that step.
+const nav=window.history;
+function goView(v){
+  const up=!!(nav.state&&nav.state.v);
+  if(v==='agenda'){if(up)nav.back();else showView('agenda');return}
+  if(up)nav.replaceState({v},'');else nav.pushState({v},'');
+  showView(v);
+}
+addEventListener('popstate',e=>{const v=(e.state&&e.state.v)||'agenda';if(v!==cv)showView(v)});
+const showSettings=on=>goView(on?'settings':'agenda');
+$('#sback').onclick=()=>goView('agenda');
+document.querySelectorAll('.vback').forEach(b=>b.onclick=()=>goView('agenda'));
+document.querySelectorAll('.menu button').forEach(b=>b.onclick=()=>goView(cv===VIEWS[b.dataset.v]?'agenda':VIEWS[b.dataset.v]));
 $('#undo').onclick=()=>{
   const h=history.pop();if(!h)return;
   if(focus)close();
@@ -1005,7 +1015,7 @@ const errMsg=e=>AUTH_ERR[e.code]||('Erreur : '+(e.code||e.message));
 
 function lock(html){app.classList.add('locked');gate.hidden=false;gate.innerHTML=html}
 function unlock(){app.classList.remove('locked');gate.hidden=true;gate.innerHTML='';listen();listenHome();listenChat();render();scrollToNow();pushRefresh();
-  if(new URLSearchParams(location.search).get('v')==='chat'){history.replaceState(null,'','/');showView('chat')}}
+  if(new URLSearchParams(location.search).get('v')==='chat'){window.history.replaceState(null,'','/');goView('chat')}}
 
 function showAuth(){
   lock(`${MASCOT}<h1>Agenda bébé</h1><p class="lead">Connectez-vous pour partager le même agenda entre parents.</p>
@@ -1197,7 +1207,7 @@ async function fillNotif(){
     fillNotif()};
 }
 // A tap on a notification while the app is open brings the chat forward.
-if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='open-chat'&&hid)showView('chat')});
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='open-chat'&&hid)goView('chat')});
 }
 </script>
 </body>
