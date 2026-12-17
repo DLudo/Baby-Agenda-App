@@ -258,6 +258,7 @@ input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;min-he
 .tip2{position:absolute;z-index:5;padding:6px 10px;border-radius:10px;background:rgba(31,26,46,.9);color:#fff;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;transform:translate(-50%,-110%)}
 .leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:600;color:var(--muted);margin:2px 0 0}
 .leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.rep{margin-top:14px}.rep .btn{width:100%}
 .range{color:var(--muted);font-size:14px;font-weight:600;text-align:center;margin:-12px 0 16px}
 details.tbl table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
 details.tbl th,details.tbl td{padding:6px 4px;text-align:right;border-bottom:1px solid light-dark(rgba(31,26,46,.08),rgba(255,255,255,.08))}
@@ -348,6 +349,8 @@ details.diag pre{white-space:pre-wrap;word-break:break-all;font-size:11px;max-he
     <div class="shead"><button class="nav-btn vback" aria-label="Retour à l'agenda"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="sttitle">Semaine</h1><span></span></div>
     <p class="range" id="stRange"></p>
     <div id="stBody"></div>
+    <div class="card rep"><h2>Rapport PDF</h2><p class="sub2">Les deux dernières semaines, avec les notes, à partager avec le pédiatre.</p>
+      <button class="btn" id="repBtn">Préparer le rapport</button><p class="msg" id="repMsg"></p></div>
   </section>
   <section id="chat" class="view" hidden aria-labelledby="ctitle">
     <div class="shead"><button class="nav-btn vback" aria-label="Retour à l'agenda"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="ctitle">Chat</h1><span></span></div>
@@ -872,7 +875,7 @@ function showView(v){
   if(v==='agenda'){render();scrollToNow()}
   if(v==='settings'){fillFamily();fillNotif();document.querySelectorAll('#settings .msg').forEach(m=>m.textContent='')}
   if(v==='baby')renderBaby();
-  if(v==='stats')renderStats();
+  if(v==='stats'){renderStats();repFile=null;$('#repBtn').textContent='Préparer le rapport';$('#repMsg').textContent=''}
   if(v==='chat'){renderChat(true);markRead()}
 }
 // Browser history: the agenda is the base page and any other view sits one step above it,
@@ -1050,6 +1053,117 @@ async function renderStats(){
     ${per.map((p,i)=>`<tr><td>${wd(days[i])} ${days[i].getDate()}</td><td>${hm(p.nuit)}</td><td>${hm(p.sieste)}</td><td>${p.pleurs}</td><td>${p.easy}</td><td>${p.hard}</td></tr>`).join('')}
     </tbody></table></details>`;
 }
+// ---------- PDF report over the last 14 days (built on the phone, nothing on the server) ----------
+let repFile=null;
+const loadPdf=()=>window.jspdf?Promise.resolve(window.jspdf):new Promise((ok,ko)=>{const t=document.createElement('script');t.src='/vendor/jspdf.umd.min.js';t.onload=()=>ok(window.jspdf);t.onerror=()=>ko(new Error('jsPDF'));document.head.appendChild(t)});
+// Helvetica in PDF only knows Latin-1: normalise the spaces and punctuation the French locale produces.
+const pdfTxt=t=>String(t).replace(/[\u202F\u00A0\u2009]/g,' ').replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/\u2026/g,'...').replace(/[^\x00-\xFF\u20AC\u2013\u2014\u2022]/g,'');
+async function buildReport(){
+  const {jsPDF}=await loadPdf();
+  const end=agendaToday(), N=14, days=[...Array(N)].map((_,i)=>new Date(end.getFullYear(),end.getMonth(),end.getDate()-N+1+i)), keys=days.map(dkey);
+  const docs=(await getDocs(query(collection(fs,'households',hid,'entries'),where('day','in',keys)))).docs.map(d=>d.data()).filter(e=>byId[e.type]);
+  const per=keys.map(k=>{
+    const E=docs.filter(e=>e.day===k), sum=t=>E.filter(e=>e.type===t).reduce((a,e)=>a+e.span*15,0);
+    return {k,nuit:sum('sommeil'),sieste:sum('sieste'),pleurs:E.filter(e=>e.type==='pleurs').length,repas:E.filter(e=>e.type==='repas').length,
+      lait:E.filter(e=>e.type==='lait').length,easy:E.filter(e=>EASY.includes(e.sub)).length,hard:E.filter(e=>HARD.includes(e.sub)).length,n:E.length};
+  });
+  const filled=per.filter(p=>p.n).length||1, avg=fn=>per.reduce((a,p)=>a+fn(p),0)/filled, dec=v=>v.toFixed(1).replace('.',',');
+  const totE=per.reduce((a,p)=>a+p.easy,0), totH=per.reduce((a,p)=>a+p.hard,0);
+  const fd=(d,o)=>d.toLocaleDateString('fr-FR',o);
+  const notes=docs.filter(e=>e.note).sort((a,b)=>a.day<b.day?-1:a.day>b.day?1:a.start-b.start);
+
+  const pdf=new jsPDF({unit:'mm',format:'a4'}), W=210, M=16, CW=W-2*M;
+  const INK=[31,26,46], MUTED=[122,113,144], ACC=[139,108,246], LINE=[232,224,240];
+  let y=0;
+  const T=(t,x,yy,o)=>pdf.text(pdfTxt(t),x,yy,o);
+  const font=(sz,st='normal',c=INK)=>{pdf.setFont('helvetica',st);pdf.setFontSize(sz);pdf.setTextColor(...c)};
+  const need=h=>{if(y+h>282){pdf.addPage();y=18}};
+  const h2=t=>{need(16);y+=4;font(13,'bold');T(t,M,y);y+=3;pdf.setDrawColor(...LINE);pdf.setLineWidth(.3);pdf.line(M,y,W-M,y);y+=6};
+
+  // Header band
+  pdf.setFillColor(...ACC);pdf.rect(0,0,W,34,'F');pdf.setFillColor(196,169,255);pdf.rect(0,34,W,1.2,'F');
+  font(20,'bold',[255,255,255]);T('Agenda bébé',M,15);
+  font(11,'normal',[255,255,255]);T(`Rapport du ${fd(days[0],{day:'numeric',month:'long'})} au ${fd(days[N-1],{day:'numeric',month:'long',year:'numeric'})}`,M,23);
+  font(8.5,'normal',[240,234,255]);T(`Généré le ${fd(new Date(),{day:'numeric',month:'long',year:'numeric'})}`,M,29);
+  y=46;
+
+  // Baby
+  const who=[baby.first,baby.last].filter(Boolean).join(' ')||'Bébé';
+  const W8=(baby.weights||[]).slice().sort((a,b)=>a.d<b.d?-1:1), lastW=W8[W8.length-1];
+  const FEED={sein:'Allaitement',biberon:'Biberon',mixte:'Allaitement mixte'};
+  font(15,'bold');T(who,M,y);y+=6;
+  font(10,'normal',MUTED);
+  T([baby.birth?`Né(e) le ${fd(new Date(baby.birth+'T12:00'),{day:'numeric',month:'long',year:'numeric'})} (${ageStr(baby.birth)})`:null,FEED[baby.feed]||null,lastW?`Dernier poids : ${String(lastW.kg).replace('.',',')} kg le ${fd(new Date(lastW.d+'T12:00'),{day:'numeric',month:'short'})}`:null].filter(Boolean).join('  •  ')||'Fiche bébé non renseignée',M,y);
+  y+=8;
+
+  // Key figures
+  h2('En moyenne par jour noté');
+  const tiles=[[hm(avg(p=>p.nuit+p.sieste)),'de sommeil'],[hm(avg(p=>p.sieste)),'de siestes'],[dec(avg(p=>p.pleurs)),'épisodes de pleurs'],
+    [dec(avg(p=>p.repas)),'repas'],[dec(avg(p=>p.lait)),'prises de lait'],[(totE+totH?Math.round(totH/(totE+totH)*100):0)+' %','de moments difficiles']];
+  const tw=(CW-10)/3;
+  tiles.forEach(([v,l],i)=>{const x=M+(i%3)*(tw+5), yy=y+Math.floor(i/3)*22;
+    pdf.setFillColor(246,242,252);pdf.roundedRect(x,yy,tw,18,3,3,'F');
+    font(14,'bold');T(v,x+5,yy+8.5);font(8.5,'normal',MUTED);T(l,x+5,yy+14)});
+  y+=46;
+  font(8,'normal',MUTED);T(`${per.filter(p=>p.n).length} jour(s) sur ${N} comportent des saisies.`,M,y-2);y+=2;
+
+  // Charts: 14 bars each
+  const chart=(title,vals,cols,fmt,legend)=>{
+    need(62);h2(title);
+    const H=30, bw=CW/N, max=Math.max(1,...vals.map(v=>v.reduce((a,b)=>a+b,0)));
+    if(legend){let lx=M;legend.forEach(([c,l])=>{pdf.setFillColor(...c);pdf.rect(lx,y-2.6,3,3,'F');font(8,'normal',MUTED);T(l,lx+4.5,y);lx+=pdf.getTextWidth(pdfTxt(l))+11});y+=4}
+    const base=y+H;
+    pdf.setDrawColor(...LINE);pdf.setLineWidth(.2);pdf.line(M,base,W-M,base);
+    vals.forEach((v,i)=>{let top=base;const x=M+i*bw+bw*.18, w=bw*.64;
+      v.forEach((n,j)=>{if(!n)return;const h=n/max*H;pdf.setFillColor(...cols[j]);pdf.rect(x,top-h,w,h,'F');top-=h});
+      const tot=v.reduce((a,b)=>a+b,0);if(tot){font(6.5,'bold',INK);T(fmt(tot),x+w/2,top-1.2,{align:'center'})}
+      font(6.5,'normal',MUTED);T(fd(days[i],{weekday:'short'}).replace('.','').slice(0,3),x+w/2,base+3.6,{align:'center'});T(String(days[i].getDate()),x+w/2,base+6.8,{align:'center'})});
+    y=base+11;
+  };
+  chart('Sommeil par jour',per.map(p=>[p.nuit,p.sieste]),[[139,108,246],[196,169,255]],hm,[[[139,108,246],'Sommeil'],[[196,169,255],'Siestes']]);
+  chart('Pleurs par jour (épisodes)',per.map(p=>[p.pleurs]),[[217,97,142]],v=>String(v));
+  chart('Moments faciles et difficiles',per.map(p=>[p.easy,p.hard]),[[47,158,143],[224,122,63]],v=>String(v),[[[47,158,143],'Facile, calme, léger'],[[224,122,63],'Difficile, agité, intense']]);
+
+  // Daily table
+  h2('Détail jour par jour');
+  const cols=[['Jour',34],['Sommeil',24],['Siestes',24],['Repas',18],['Lait',16],['Pleurs',18],['Faciles',22],['Difficiles',22]];
+  const row=(cells,bold,fill)=>{need(7);if(fill){pdf.setFillColor(248,245,252);pdf.rect(M,y-4.6,CW,6.6,'F')}let x=M+2;cells.forEach((c,i)=>{font(8.5,bold?'bold':'normal',bold?MUTED:INK);T(c,x,y);x+=cols[i][1]});y+=6.6};
+  row(cols.map(c=>c[0]),true);
+  per.forEach((p,i)=>row([fd(days[i],{weekday:'short',day:'numeric',month:'short'}).replace('.',''),p.nuit?hm(p.nuit):'–',p.sieste?hm(p.sieste):'–',p.repas,p.lait,p.pleurs,p.easy,p.hard].map(String),false,i%2===0));
+
+  // Notes
+  h2(`Notes (${notes.length})`);
+  if(!notes.length){font(9,'normal',MUTED);T('Aucune note sur la période.',M,y);y+=6}
+  for(const e of notes){
+    const d=new Date(e.day+'T12:00'), it=byId[e.type], sb=e.sub&&SUBS[e.sub];
+    const head=`${fd(d,{weekday:'short',day:'numeric',month:'short'}).replace('.','')} · ${tlabel(e.start)}–${tlabel(e.start+e.span)} · ${it.label}${sb?' ('+sb.label+')':''}`;
+    const lines=pdf.splitTextToSize(pdfTxt(e.note),CW-6);
+    need(8+lines.length*4.6);
+    font(8.5,'bold',ACC);T(head,M,y);y+=4.8;
+    font(9.5,'normal',INK);pdf.text(lines,M+3,y);y+=lines.length*4.6+3;
+  }
+
+  // Footer
+  const n=pdf.getNumberOfPages();
+  for(let i=1;i<=n;i++){pdf.setPage(i);font(7.5,'normal',MUTED);T(`${who} · Agenda bébé`,M,291);T(`${i} / ${n}`,W-M,291,{align:'right'})}
+  const name=`rapport-${(baby.first||'bebe').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${keys[N-1]}.pdf`;
+  return new File([pdf.output('blob')],name,{type:'application/pdf'});
+}
+$('#repBtn').onclick=async()=>{
+  const b=$('#repBtn'), m=$('#repMsg');
+  // Second tap: share (iOS needs a fresh tap for the share sheet).
+  if(repFile){
+    try{
+      if(navigator.canShare&&navigator.canShare({files:[repFile]}))await navigator.share({files:[repFile],title:'Rapport Agenda bébé'});
+      else{const a=document.createElement('a');a.href=URL.createObjectURL(repFile);a.download=repFile.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+    }catch(e){if(e.name!=='AbortError')m.textContent='Partage impossible ('+(e.message||e)+')'}
+    return;
+  }
+  b.disabled=true;b.textContent='Préparation…';m.textContent='';
+  try{repFile=await buildReport();b.textContent='Partager le rapport';m.textContent='Prêt : '+repFile.name}
+  catch(e){diag('pdf '+(e.code||e.message));b.textContent='Préparer le rapport';m.textContent='Rapport impossible ('+(e.code||e.message)+')'}
+  b.disabled=false;
+};
 // Tap or hover a bar to read its value.
 $('#stBody').addEventListener('pointerover',e=>{const b=e.target.closest('.bar');if(b)showTip(b)});
 $('#stBody').addEventListener('click',e=>{const b=e.target.closest('.bar');if(b)showTip(b)});

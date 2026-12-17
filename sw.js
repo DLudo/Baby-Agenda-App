@@ -1,6 +1,6 @@
 // Offline shell: the app page and its libraries stay available without network.
 // Firestore keeps its own offline cache (IndexedDB) and syncs when the network returns.
-const CACHE = 'agenda-bebe-v16';
+const CACHE = 'agenda-bebe-v17';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/apple-touch-icon.png', '/icons/icon-192.png'];
 
 self.addEventListener('install', e => {
