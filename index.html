@@ -407,7 +407,6 @@ details.diag pre{white-space:pre-wrap;word-break:break-all;font-size:11px;max-he
       <div class="code"><output id="famCode">–</output><button class="btn ghost" id="copyCode">Copier</button></div>
       <p class="members" id="members"></p>
     </div>
-    <p id="tech" style="margin:6px 4px 0;color:var(--muted);font-size:12px;font-weight:600;-webkit-user-select:text;user-select:text"></p>
   </section>
   <nav class="menu" aria-label="Menu principal">
     <button data-v="Statistiques"><svg class="i" viewBox="0 0 24 24"><path d="M5 20v-8M12 20V5M19 20v-5"/></svg>Stats</button>
@@ -858,17 +857,10 @@ function showView(v){
   $('header').hidden=v!=='agenda';scroller.hidden=v!=='agenda';
   document.querySelectorAll('.menu button').forEach(b=>b.classList.toggle('act',VIEWS[b.dataset.v]===v));
   if(v==='agenda'){render();scrollToNow()}
-  if(v==='settings'){fillFamily();fillNotif();fillTech();document.querySelectorAll('#settings .msg').forEach(m=>m.textContent='')}
+  if(v==='settings'){fillFamily();fillNotif();document.querySelectorAll('#settings .msg').forEach(m=>m.textContent='')}
   if(v==='baby')renderBaby();
   if(v==='stats')renderStats();
   if(v==='chat'){renderChat(true);markRead()}
-}
-// Screen measurements, to diagnose layout issues on a given phone.
-function fillTech(){
-  const pr=document.createElement('div');pr.style.cssText='position:fixed;top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);visibility:hidden';document.body.appendChild(pr);
-  const cs=getComputedStyle(pr), ar=$('.app').getBoundingClientRect();
-  $('#tech').textContent=`Écran ${screen.width}×${screen.height} · fenêtre ${innerWidth}×${innerHeight} · visible ${Math.round(visualViewport?visualViewport.height:0)} · app ${Math.round(ar.height)} · zones ${cs.top} / ${cs.bottom} · ${navigator.standalone?'app':'safari'} · ${(navigator.userAgent.match(/OS (\d+_\d+)/)||[])[1]||''}`;
-  pr.remove();
 }
 // Browser history: the agenda is the base page and any other view sits one step above it,
 // so the iOS edge swipe (or Android back) returns to the agenda. Switching between views replaces that step.
