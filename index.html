@@ -60,6 +60,7 @@ header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;
 .note{margin:2px 16px 10px;padding:8px 8px 8px 14px;border-radius:16px;background:var(--glass);border:1px solid var(--edge);color:var(--muted);font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .note button{color:var(--accent);font-weight:700;padding:6px 8px}
 .note[hidden]{display:none}
+#nState{color:var(--muted);font-size:14px;font-weight:600}
 
 .scroller{position:relative;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px 14px 130px;scroll-behavior:smooth}
 #rows{position:relative;display:grid;gap:8px}
@@ -379,6 +380,11 @@ details.diag pre{white-space:pre-wrap;word-break:break-all;font-size:11px;max-he
         <button role="radio" data-m="light"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>Jour</button>
         <button role="radio" data-m="dark"><svg class="i" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10Z"/></svg>Nuit</button>
       </div>
+    </div>
+    <div class="card" id="notif">
+      <h2>Notifications</h2>
+      <p id="nTxt">Reçois les messages du chat même quand l'app est fermée.</p>
+      <div class="who"><span id="nState"></span><button class="btn ghost" id="nBtn" hidden></button></div>
     </div>
     <div class="card" id="fam">
       <h2>Notre foyer</h2>
@@ -765,7 +771,7 @@ function showView(v){
   $('header').hidden=v!=='agenda';scroller.hidden=v!=='agenda';
   document.querySelectorAll('.menu button').forEach(b=>b.classList.toggle('act',VIEWS[b.dataset.v]===v));
   if(v==='agenda'){render();scrollToNow()}
-  if(v==='settings'){fillFamily();document.querySelectorAll('#settings .msg').forEach(m=>m.textContent='')}
+  if(v==='settings'){fillFamily();fillNotif();document.querySelectorAll('#settings .msg').forEach(m=>m.textContent='')}
   if(v==='baby')renderBaby();
   if(v==='stats')renderStats();
   if(v==='chat'){renderChat(true);markRead()}
@@ -996,7 +1002,8 @@ const AUTH_ERR={'auth/invalid-credential':'E-mail ou mot de passe incorrect.','a
 const errMsg=e=>AUTH_ERR[e.code]||('Erreur : '+(e.code||e.message));
 
 function lock(html){app.classList.add('locked');gate.hidden=false;gate.innerHTML=html}
-function unlock(){app.classList.remove('locked');gate.hidden=true;gate.innerHTML='';listen();listenHome();listenChat();render();scrollToNow()}
+function unlock(){app.classList.remove('locked');gate.hidden=true;gate.innerHTML='';listen();listenHome();listenChat();render();scrollToNow();pushRefresh();
+  if(new URLSearchParams(location.search).get('v')==='chat'){history.replaceState(null,'','/');showView('chat')}}
 
 function showAuth(){
   lock(`${MASCOT}<h1>Agenda bébé</h1><p class="lead">Connectez-vous pour partager le même agenda entre parents.</p>
@@ -1122,7 +1129,7 @@ form('#fDel',async()=>{
   }catch(e){say('#mDel',accErr(e))}
 });
 $('#copyCode').onclick=async()=>{const b=$('#copyCode');try{await navigator.clipboard.writeText(hid);b.textContent='Copié ✓'}catch(e){b.textContent='Sélectionne le code'}setTimeout(()=>b.textContent='Copier',1800)};
-$('#logout').onclick=async()=>{if(unsub)unsub();unsub=null;if(unsubHome)unsubHome();unsubHome=null;baby={};if(unsubChat)unsubChat();unsubChat=null;msgs=[];hid=null;for(const k in cache)delete cache[k];history.length=0;showSettings(false);await signOut(auth)};
+$('#logout').onclick=async()=>{await pushOff(true);if(unsub)unsub();unsub=null;if(unsubHome)unsubHome();unsubHome=null;baby={};if(unsubChat)unsubChat();unsubChat=null;msgs=[];hid=null;for(const k in cache)delete cache[k];history.length=0;showSettings(false);await signOut(auth)};
 
 onAuthStateChanged(auth,async user=>{
   diag('auth '+(user?'user '+user.uid.slice(0,6):'none'));
@@ -1137,6 +1144,58 @@ onAuthStateChanged(auth,async user=>{
 });
 
 setInterval(()=>{if(!dragging&&hid&&cv==='agenda')render()},30000);
+
+// Push notifications for the chat (Firebase Cloud Messaging through our own service worker).
+// iOS only allows them in the app added to the home screen (iOS 16.4+), after a tap.
+const PUSH_KEY='agenda-push';
+let msgMod=null;
+async function messaging(){
+  if(!('serviceWorker' in navigator)||!('Notification' in window)||!('PushManager' in window))return null;
+  if(!msgMod){msgMod=await import('https://www.gstatic.com/firebasejs/13.5.1/firebase-messaging.js');if(!(await msgMod.isSupported()))return null}
+  return msgMod.getMessaging(fb);
+}
+const iosBrowser=()=>/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone;
+async function pushToken(){
+  const m=await messaging();if(!m)throw new Error('unsupported');
+  const reg=await navigator.serviceWorker.ready;
+  return msgMod.getToken(m,{serviceWorkerRegistration:reg});
+}
+async function saveToken(t){
+  const old=localStorage.getItem(PUSH_KEY),uid=auth.currentUser.uid;
+  if(old&&old!==t)await setDoc(doc(fs,'users',uid),{push:arrayRemove(old)},{merge:true});
+  await setDoc(doc(fs,'users',uid),{push:arrayUnion(t)},{merge:true});
+  localStorage.setItem(PUSH_KEY,t);
+}
+async function pushOn(){
+  const p=await Notification.requestPermission();
+  if(p!=='granted'){fillNotif();return}
+  await saveToken(await pushToken());diag('push on');
+}
+async function pushOff(quiet){
+  const t=localStorage.getItem(PUSH_KEY);if(!t)return;
+  try{if(auth.currentUser)await setDoc(doc(fs,'users',auth.currentUser.uid),{push:arrayRemove(t)},{merge:true});const m=await messaging();if(m)await msgMod.deleteToken(m)}
+  catch(e){diag('push off: '+(e.code||e.message))}
+  localStorage.removeItem(PUSH_KEY);if(!quiet)diag('push off');
+}
+// The token can change over time: refresh it quietly at each opening.
+async function pushRefresh(){
+  if(!localStorage.getItem(PUSH_KEY)||!('Notification' in window)||Notification.permission!=='granted')return;
+  try{const t=await pushToken();if(t)await saveToken(t)}catch(e){diag('push refresh: '+(e.code||e.message))}
+}
+async function fillNotif(){
+  const st=$('#nState'),b=$('#nBtn');b.hidden=true;b.disabled=false;
+  if(iosBrowser()){st.textContent="Ajoute l'app à l'écran d'accueil pour les activer.";return}
+  if(!(await messaging().catch(()=>null))){st.textContent='Non disponibles sur cet appareil.';return}
+  if(Notification.permission==='denied'){st.textContent="Bloquées dans les réglages de l'appareil.";return}
+  const on=Notification.permission==='granted'&&!!localStorage.getItem(PUSH_KEY);
+  st.textContent=on?'Activées sur cet appareil':'Désactivées';
+  b.textContent=on?'Désactiver':'Activer';b.hidden=false;
+  b.onclick=async()=>{b.disabled=true;b.textContent=on?'…':'Activation…';
+    try{on?await pushOff():await pushOn()}catch(e){diag('push: '+(e.code||e.message));st.textContent="Activation impossible ("+(e.code||e.message)+')'; b.disabled=false;return}
+    fillNotif()};
+}
+// A tap on a notification while the app is open brings the chat forward.
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='open-chat'&&hid)showView('chat')});
 }
 </script>
 </body>

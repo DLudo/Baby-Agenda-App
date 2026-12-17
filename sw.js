@@ -1,6 +1,6 @@
 // Offline shell: the app page and its libraries stay available without network.
 // Firestore keeps its own offline cache (IndexedDB) and syncs when the network returns.
-const CACHE = 'agenda-bebe-v4';
+const CACHE = 'agenda-bebe-v5';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/apple-touch-icon.png', '/icons/icon-192.png'];
 
 self.addEventListener('install', e => {
@@ -28,4 +28,30 @@ self.addEventListener('fetch', e => {
       return res;
     }).catch(() => caches.match(req).then(hit => hit || caches.match('/'))));
   }
+});
+
+// Chat notifications. The server sends data-only messages through Firebase Cloud Messaging;
+// iOS requires every push to show a notification, so one is always displayed.
+self.addEventListener('push', e => {
+  let p = {};
+  try { p = e.data ? e.data.json() : {}; } catch (err) { p = { data: { body: e.data && e.data.text() } }; }
+  const d = p.data || p.notification || p;
+  e.waitUntil(self.registration.showNotification(d.title || 'Agenda bébé', {
+    body: d.body || 'Nouveau message',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: d.tag || 'chat',
+    renotify: true,
+    data: { url: d.url || '/?v=chat' }
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/?v=chat';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    for (const c of cs) {
+      if ('focus' in c) { c.postMessage({ type: 'open-chat' }); return c.focus(); }
+    }
+    return self.clients.openWindow(url);
+  }));
 });
