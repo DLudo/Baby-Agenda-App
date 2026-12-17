@@ -247,7 +247,20 @@ input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;min-he
 .tile{padding:14px 12px;border-radius:20px;background:var(--glass);border:1px solid var(--edge);box-shadow:var(--soft)}
 .tile b{display:block;font-size:24px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
 .tile span{display:block;margin-top:4px;color:var(--muted);font-size:13px;font-weight:600}
-.bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;height:150px;align-items:end;margin-top:8px;border-bottom:1px solid light-dark(rgba(31,26,46,.12),rgba(255,255,255,.14))}
+.band{position:absolute;left:0;right:0;pointer-events:none;z-index:0;border-radius:6px}
+.band.age{border-top:1.5px dashed light-dark(rgba(139,108,246,.55),rgba(196,169,255,.5));border-bottom:1.5px dashed light-dark(rgba(139,108,246,.55),rgba(196,169,255,.5));background:light-dark(rgba(139,108,246,.06),rgba(196,169,255,.05))}
+.band.own{background:linear-gradient(90deg,light-dark(rgba(47,158,143,.10),rgba(80,200,180,.10)),light-dark(rgba(47,158,143,.20),rgba(80,200,180,.18)));border-radius:4px}
+.bar{z-index:1}
+.leg i.lg-age{background:none;border:1.5px dashed #8B6CF6;width:12px;height:8px}
+.leg i.lg-own{background:rgba(47,158,143,.35)}
+.prof{margin:0;display:grid;gap:10px}
+.prof div{display:grid;grid-template-columns:118px 1fr;gap:10px;align-items:baseline;padding-bottom:10px;border-bottom:1px solid light-dark(rgba(31,26,46,.07),rgba(255,255,255,.07))}
+.prof div:last-child{border-bottom:0;padding-bottom:0}
+.prof-card .fine{padding-top:10px;border-top:1px solid light-dark(rgba(31,26,46,.07),rgba(255,255,255,.07))}
+.prof dt{color:var(--muted);font-size:13px;font-weight:700}
+.prof dd{margin:0}.prof dd b{display:block;font-size:16px}.prof dd span{display:block;color:var(--muted);font-size:13px;font-weight:600}
+.card .fine{margin:12px 0 0;color:var(--muted);font-size:11.5px;line-height:1.4}
+.bars{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;height:150px;align-items:end;margin-top:8px;border-bottom:1px solid light-dark(rgba(31,26,46,.12),rgba(255,255,255,.14))}
 .bar{position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;cursor:pointer;padding:0 2px}
 .bar i{display:block;border-radius:4px 4px 0 0;min-height:0}
 .bar i+i{border-radius:0}
@@ -1006,11 +1019,12 @@ const SLEEP=['sieste','sommeil'], HARD=['difficile','agite','intense'], EASY=['f
 const hm=min=>{const h=Math.floor(min/60),m=Math.round(min%60);return h?`${h}h${m?pad(m):''}`:`${m} min`};
 async function renderStats(){
   const end=agendaToday(), days=[...Array(7)].map((_,i)=>new Date(end.getFullYear(),end.getMonth(),end.getDate()-6+i)), keys=days.map(dkey);
+  const keys14=[...Array(14)].map((_,i)=>dkey(new Date(end.getFullYear(),end.getMonth(),end.getDate()-13+i)));
   const f=d=>d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
   $('#stRange').textContent=`Du ${f(days[0])} au ${f(days[6])}`;
   $('#stBody').innerHTML='<p class="empty">Calcul…</p>';
   let docs=[];
-  try{docs=(await getDocs(query(collection(fs,'households',hid,'entries'),where('day','in',keys)))).docs.map(d=>d.data())}
+  try{docs=(await getDocs(query(collection(fs,'households',hid,'entries'),where('day','in',keys14)))).docs.map(d=>d.data())}
   catch(e){$('#stBody').innerHTML=`<p class="empty">Statistiques indisponibles (${esc(e.code||e.message)}).</p>`;return}
   const per=keys.map(k=>{
     const E=docs.filter(e=>e.day===k&&byId[e.type]);
@@ -1030,6 +1044,8 @@ async function renderStats(){
       return `<div class="bar" data-tip="${esc(tip(i))}" tabindex="0" aria-label="${esc(tip(i))}">${i===6&&tot?`<span class="v" style="bottom:calc(${tot/M*100}% + 4px)">${label(tot)}</span>`:''}${v[1]?`<i class="c2" style="height:${v[1]/M*100}%"></i>`:''}<i class="c1" style="height:${v[0]/M*100}%"></i></div>`}).join('')}</div>${dayRow}</div>`};
   const fd=i=>days[i].toLocaleDateString('fr-FR',{weekday:'long',day:'numeric'});
   const anyData=per.some(p=>p.n);
+  const P=sleepProfile(docs,keys14), norm=ageNorm(baby.birth);
+  const sMax=Math.max(...per.map(p=>p.nuit+p.sieste),norm?norm[1]:0,P.ok?P.hi:0);
   $('#stBody').innerHTML=!anyData?'<p class="empty">Aucune activité notée cette semaine : les graphiques apparaîtront au fil des saisies.</p>':`
   <div class="tiles">
     <div class="tile"><b>${hm(avg(p=>p.sieste+p.nuit))}</b><span>de sommeil / jour</span></div>
@@ -1037,8 +1053,9 @@ async function renderStats(){
     <div class="tile"><b>${totE+totH?Math.round(totH/(totE+totH)*100):0} %</b><span>de moments difficiles</span></div>
   </div>
   <div class="card"><h2>Sommeil</h2><p class="sub2">Siestes et sommeil, en heures par jour.</p>
-    <p class="leg"><span><i style="background:#8B6CF6"></i>Sommeil</span><span><i style="background:#C4A9FF"></i>Siestes</span></p>
-    ${chart('cS',per.map(p=>[p.nuit,p.sieste]),Math.max(...per.map(p=>p.nuit+p.sieste)),'#8B6CF6','#C4A9FF',hm,i=>`${fd(i)} : ${hm(per[i].nuit+per[i].sieste)} (siestes ${hm(per[i].sieste)})`)}</div>
+    <p class="leg"><span><i style="background:#8B6CF6"></i>Sommeil</span><span><i style="background:#C4A9FF"></i>Siestes</span>${norm?`<span><i class="lg-age"></i>Repère âge</span>`:''}${P.ok?`<span><i class="lg-own"></i>Son couloir</span>`:''}</p>
+    ${chart('cS',per.map(p=>[p.nuit,p.sieste]),sMax,'#8B6CF6','#C4A9FF',hm,i=>`${fd(i)} : ${hm(per[i].nuit+per[i].sieste)} (siestes ${hm(per[i].sieste)})`)}</div>
+  ${profileCard(P,norm)}
   <div class="card"><h2>Pleurs</h2><p class="sub2">Nombre d'épisodes par jour.</p>
     ${chart('cP',per.map(p=>[p.pleurs]),Math.max(...per.map(p=>p.pleurs)),'#D9618E',null,v=>v,i=>`${fd(i)} : ${per[i].pleurs} épisode${per[i].pleurs>1?'s':''} de pleurs`)}</div>
   <div class="card"><h2>Difficultés</h2><p class="sub2">Activités notées faciles ou difficiles, par jour.</p>
@@ -1052,6 +1069,7 @@ async function renderStats(){
     <table><thead><tr><th>Jour</th><th>Sommeil</th><th>Siestes</th><th>Pleurs</th><th>Facile</th><th>Difficile</th></tr></thead><tbody>
     ${per.map((p,i)=>`<tr><td>${wd(days[i])} ${days[i].getDate()}</td><td>${hm(p.nuit)}</td><td>${hm(p.sieste)}</td><td>${p.pleurs}</td><td>${p.easy}</td><td>${p.hard}</td></tr>`).join('')}
     </tbody></table></details>`;
+  if(anyData)drawCorridors(P,norm,Math.max(sMax,1));
 }
 // ---------- PDF report over the last 14 days (built on the phone, nothing on the server) ----------
 let repFile=null;
@@ -1201,6 +1219,61 @@ $('#repBtn').onclick=async()=>{
   catch(e){diag('pdf '+(e.code||e.message));b.textContent='Préparer le rapport';m.textContent='Rapport impossible ('+(e.code||e.message)+')'}
   b.disabled=false;
 };
+// ---------- Baby's own sleep profile (screen only, never in the PDF) ----------
+// Age corridors for total sleep per 24 h: National Sleep Foundation (0-3 months) and
+// American Academy of Sleep Medicine 2016 (4 months and over). Wide on purpose: babies differ a lot.
+function ageMonths(b){if(!b)return null;const [y,m,d]=b.split('-').map(Number),n=new Date();let mo=(n.getFullYear()-y)*12+n.getMonth()-(m-1);if(n.getDate()<d)mo--;return mo<0?null:mo}
+function ageNorm(b){const mo=ageMonths(b);if(mo==null)return null;
+  return mo<4?[14*60,17*60,'NSF']:mo<12?[12*60,16*60,'AASM']:mo<24?[11*60,14*60,'AASM']:mo<60?[10*60,13*60,'AASM']:null}
+const meanSd=a=>{if(!a.length)return [0,0];const m=a.reduce((x,y)=>x+y,0)/a.length;return [m,a.length>1?Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/(a.length-1)):0]};
+const clock=min=>{const m=Math.round(START*60+min)%1440;return `${Math.floor(m/60)}h${pad(m%60)}`};
+// Baby is the reference: mean and spread of the last 14 days, once there are 5 days with sleep noted.
+function sleepProfile(docs,keys){
+  const totals=[],naps=[],wakes=[],beds=[], today=dkey(agendaToday());
+  // Today is not over yet: it would pull the average down.
+  for(const k of keys){
+    if(k===today)continue;
+    const S=docs.filter(e=>e.day===k&&(e.type==='sommeil'||e.type==='sieste')).sort((a,b)=>a.start-b.start);
+    if(!S.length)continue;
+    totals.push(S.reduce((a,e)=>a+e.span*15,0));naps.push(S.filter(e=>e.type==='sieste').length);
+    // merge touching segments, then the gaps between them are the wake windows
+    const seg=[];for(const e of S){const l=seg[seg.length-1];if(l&&e.start<=l[1])l[1]=Math.max(l[1],e.start+e.span);else seg.push([e.start,e.start+e.span])}
+    for(let i=1;i<seg.length;i++){const g=(seg[i][0]-seg[i-1][1])*15;if(g>=15&&g<=6*60)wakes.push(g)}
+    const night=S.find(e=>e.type==='sommeil'&&e.start>=(18-START)*4);if(night)beds.push(night.start*15);
+  }
+  const [m,sd]=meanSd(totals), [wm,wsd]=meanSd(wakes), [bm,bsd]=meanSd(beds);
+  return {days:totals.length,ok:totals.length>=5,mean:m,lo:Math.max(0,m-sd),hi:m+sd,naps:meanSd(naps)[0],
+    wake:wakes.length>=4?[wm,Math.max(15,wsd)]:null,bed:beds.length>=4?[bm,Math.max(10,bsd)]:null};
+}
+// Next nap: end of today's last sleep plus the usual wake window (only while it is still ahead).
+function nextNap(P){
+  if(!P.wake||dkey(day)!==dkey(agendaToday()))return null;
+  const S=list().filter(e=>e.type==='sommeil'||e.type==='sieste');if(!S.length)return null;
+  const ni=nowIndex(), endI=Math.max(...S.map(e=>e.start+e.span));if(endI>ni)return null;
+  const a=endI*15+P.wake[0]-P.wake[1], b=endI*15+P.wake[0]+P.wake[1];
+  return b>ni*15?[Math.max(a,ni*15),b]:null;
+}
+function profileCard(P,norm){
+  const who=esc(baby.first||'bébé'), rows=[];
+  if(P.ok){
+    rows.push(['Sommeil sur 24 h',`entre ${hm(P.lo)} et ${hm(P.hi)}`,`moyenne ${hm(P.mean)}${norm?`, repère pour son âge ${norm[0]/60} à ${norm[1]/60} h`:''}`]);
+    rows.push(['Siestes',`${P.naps.toFixed(1).replace('.',',')} par jour`,'en moyenne']);
+    if(P.wake)rows.push(["Temps d'éveil",`environ ${hm(P.wake[0])}`,`habituellement entre ${hm(Math.max(15,P.wake[0]-P.wake[1]))} et ${hm(P.wake[0]+P.wake[1])}`]);
+    if(P.bed)rows.push(['Coucher du soir',`vers ${clock(P.bed[0])}`,`entre ${clock(P.bed[0]-P.bed[1])} et ${clock(P.bed[0]+P.bed[1])}`]);
+    const nn=nextNap(P);if(nn)rows.push(['Prochain sommeil',`entre ${clock(nn[0])} et ${clock(nn[1])}`,"d'après son temps d'éveil habituel"]);
+  }
+  const body=P.ok?`<dl class="prof">${rows.map(([k,v,d])=>`<div><dt>${k}</dt><dd><b>${v}</b><span>${d}</span></dd></div>`).join('')}</dl>`
+    :`<p class="sub2" style="margin:0">Encore ${5-P.days} jour${5-P.days>1?'s':''} avec du sommeil noté pour établir ses repères personnels.${norm?` En attendant, le repère pour son âge est de ${norm[0]/60} à ${norm[1]/60} h de sommeil par 24 h.`:' Renseigne sa date de naissance dans la fiche Bébé pour afficher le repère de son âge.'}</p>`;
+  return `<div class="card prof-card"><h2>Les repères de ${who}</h2><p class="sub2">Calculés sur ses 14 derniers jours : ${who} est sa propre référence.</p>${body}
+    <p class="fine">Indications statistiques, pas un avis médical. Les besoins de sommeil varient beaucoup d'un bébé à l'autre ; en cas de doute, parlez-en à votre pédiatre.${norm?` Repère d'âge : ${norm[2]==='NSF'?'National Sleep Foundation':'American Academy of Sleep Medicine'}.`:''}</p></div>`;
+}
+// Draw the corridors behind the sleep bars, like the lanes of a weight curve.
+function drawCorridors(P,norm,max){
+  const bars=document.querySelector('#cS .bars');if(!bars)return;
+  const band=(lo,hi,cls)=>{const d=document.createElement('div');d.className='band '+cls;d.style.bottom=(lo/max*100)+'%';d.style.height=((hi-lo)/max*100)+'%';bars.prepend(d)};
+  if(P.ok)band(P.lo,P.hi,'own');
+  if(norm)band(norm[0],norm[1],'age');
+}
 // Tap or hover a bar to read its value.
 $('#stBody').addEventListener('pointerover',e=>{const b=e.target.closest('.bar');if(b)showTip(b)});
 $('#stBody').addEventListener('click',e=>{const b=e.target.closest('.bar');if(b)showTip(b)});
