@@ -11,8 +11,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Agenda bébé">
-<meta name="theme-color" content="#FBF1EA" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#17132B" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#EFE3F1" id="barColor">
+<script>
+// iOS status bar takes the theme color: follow the app's own day/night choice, not only the system's.
+(function(){var m;try{m=localStorage.getItem('agenda-bebe-v1-mode')}catch(e){}
+var dark=m==='dark'||(m!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
+document.getElementById('barColor').content=dark?'#221B40':'#EFE3F1';})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -39,6 +44,7 @@ html:root[data-mode=light]{color-scheme:light!important}html:root[data-mode=dark
 html,body{height:100%;min-height:100dvh;margin:0;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 body{-webkit-user-select:none;user-select:none;touch-action:manipulation}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,"SF Pro Text",system-ui,sans-serif;overflow:hidden}
+body::after{content:"";position:fixed;left:0;right:0;top:0;height:56px;pointer-events:none;z-index:0;background:linear-gradient(light-dark(#EFE3F1,#221B40),transparent)}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;background:
  radial-gradient(42vmax 34vmax at 8% 2%,light-dark(rgba(201,178,255,.55),rgba(120,90,220,.28)),transparent 70%),
  radial-gradient(38vmax 30vmax at 100% 28%,light-dark(rgba(255,196,160,.55),rgba(255,150,120,.10)),transparent 70%),
@@ -833,11 +839,18 @@ const go=d=>{if(focus)close();day=new Date(day.getFullYear(),day.getMonth(),day.
 $('#prev').onclick=()=>go(-1);$('#next').onclick=()=>go(1);
 // Settings view: appearance segmented control (auto / day / night)
 const MODES=['auto','light','dark'];
+const darkMq=matchMedia('(prefers-color-scheme: dark)');
+function syncBar(){
+  const m=document.documentElement.getAttribute('data-mode'), dark=m==='dark'||(m!=='light'&&darkMq.matches);
+  $('#barColor').content=dark?'#221B40':'#EFE3F1';
+}
+darkMq.addEventListener('change',syncBar);
 function setMode(m,store=true){
   if(m==='auto')document.documentElement.removeAttribute('data-mode');else document.documentElement.setAttribute('data-mode',m);
   $('#mode').style.setProperty('--k',MODES.indexOf(m));
   $('#mode').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-checked',b.dataset.m===m);b.tabIndex=b.dataset.m===m?0:-1});
   if(store)try{localStorage.setItem(KEY+'-mode',m)}catch(e){}
+  syncBar();
 }
 let mode='auto';try{mode=localStorage.getItem(KEY+'-mode')||'auto'}catch(e){}
 setMode(MODES.includes(mode)?mode:'auto',false);
