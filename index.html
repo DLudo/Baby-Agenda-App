@@ -105,7 +105,6 @@ header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;
 
 #dial{position:absolute;left:68px;z-index:25;display:grid;gap:6px;justify-items:start;padding:14px;border-radius:28px;background:light-dark(rgba(255,250,247,.72),rgba(36,30,62,.78));border:1px solid var(--edge);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);box-shadow:0 30px 60px -24px light-dark(rgba(120,80,150,.55),rgba(0,0,0,.8));user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;max-width:calc(100% - 24px);transform-origin:top left;animation:pop .22s cubic-bezier(.2,.8,.2,1)}
 #dial[hidden]{display:none}
-#dial.dim{opacity:.2;pointer-events:none;transition:opacity .15s}
 @keyframes pop{from{opacity:0;transform:scale(.95) translateY(-6px)}}
 .dhead{font-size:13px;font-weight:600;color:var(--muted);padding:0 6px 2px}
 .prow{display:flex;align-items:stretch;border-radius:999px;max-width:100%}
@@ -587,7 +586,7 @@ function render(){
   const wd=day.toLocaleDateString('fr-FR',{weekday:'long'});
   $('#dayName').textContent=diff===0?"Aujourd'hui":diff===-1?'Hier':diff===1?'Demain':wd[0].toUpperCase()+wd.slice(1);
   $('#dayDate').textContent=`${pad(day.getDate())}/${pad(day.getMonth()+1)}/${day.getFullYear()}`;
-  if(focus)placeDial();
+  if(focus&&!dragging)placeDial();
 }
 
 function renderDial(){
@@ -735,11 +734,14 @@ function autoScroll(){
 rowsEl.addEventListener('pointerdown',ev=>{
   if(!ev.target.closest('.grip'))return;
   ev.preventDefault();ev.stopPropagation();
-  dragging=true;dial.classList.add('dim');scroller.style.scrollBehavior='auto';lastPt={x:ev.clientX,y:ev.clientY};
+  dragging=true;dial.hidden=true;scroller.style.scrollBehavior='auto';lastPt={x:ev.clientX,y:ev.clientY};
   auto=requestAnimationFrame(autoScroll);
 });
 window.addEventListener('pointermove',ev=>{if(!dragging)return;ev.preventDefault();lastPt={x:ev.clientX,y:ev.clientY};dragTo(ev.clientX,ev.clientY)},{passive:false});
-const endDrag=()=>{if(!dragging)return;dragging=false;dial.classList.remove('dim');cancelAnimationFrame(auto);scroller.style.scrollBehavior='';swallow=true;setTimeout(()=>swallow=false,300);placeDial()};
+const endDrag=()=>{if(!dragging)return;dragging=false;cancelAnimationFrame(auto);scroller.style.scrollBehavior='';swallow=true;setTimeout(()=>swallow=false,300);
+  // An item already in place keeps its type: save the new length and let go, without the dial.
+  if(focus&&focus.id){const e=list().find(x=>x.id===focus.id);if(e&&e.span!==focus.span)apply(e.type,e.sub);else close();return}
+  placeDial()};
 window.addEventListener('pointerup',endDrag);window.addEventListener('pointercancel',endDrag);
 
 // Header, menu, undo
