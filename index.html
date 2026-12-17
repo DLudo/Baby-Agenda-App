@@ -95,6 +95,22 @@ header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;
  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -2px 6px color-mix(in srgb,var(--bgc) 60%,#000 8%),0 8px 18px -8px color-mix(in srgb,var(--bgc) 90%,transparent);
  touch-action:manipulation;white-space:nowrap;overflow:hidden}
 .seg span{overflow:hidden;text-overflow:ellipsis}
+.seg{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.seg .pen{position:absolute;top:4px;right:4px;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.85);color:var(--fgc);box-shadow:0 2px 6px -2px rgba(31,26,46,.35)}
+.seg .pen svg{display:block;width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.seg.hold{transition:transform 1.3s cubic-bezier(.3,0,.2,1),filter 1.3s;transform:scale(.93);filter:saturate(1.25) brightness(.97)}
+#noteSheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(31,26,46,.32);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:fadeIn .2s}
+#noteSheet[hidden]{display:none}
+#noteSheet form{width:min(100%,480px);margin:0 10px calc(env(safe-area-inset-bottom,0px) + 10px);padding:20px 18px 16px;border-radius:28px;background:var(--glass2);border:1px solid var(--edge);box-shadow:0 24px 60px -20px rgba(31,26,46,.5);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);animation:sheetUp .28s cubic-bezier(.2,.9,.3,1.1)}
+#noteSheet h3{margin:0 0 2px;font-size:19px}
+#noteSheet p{margin:0 0 12px;color:var(--muted);font-size:14px;font-weight:600}
+#noteSheet textarea{width:100%;min-height:110px;resize:none;padding:14px 16px;border-radius:18px;border:1px solid var(--edge);background:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.06));color:var(--ink);font:inherit;font-size:16px;line-height:1.4}
+#noteSheet textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+#noteSheet .acts{display:flex;gap:8px;margin-top:12px}
+#noteSheet .acts .btn{flex:1;padding:0 12px;font-size:15px}
+#noteSheet .acts .del{flex:none;color:#C0392B}
+@keyframes sheetUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
 .seg em{font-style:normal;opacity:.7;font-weight:600}
 .seg.cl{border-top-left-radius:5px;border-bottom-left-radius:5px}
 .seg.cr{border-top-right-radius:5px;border-bottom-right-radius:5px}
@@ -398,6 +414,14 @@ details.diag pre{white-space:pre-wrap;word-break:break-all;font-size:11px;max-he
     <button data-v="Chat"><svg class="i" viewBox="0 0 24 24"><path d="M5 18.5 3.5 21l3.8-1.3A9 9 0 1 0 3 12c0 1.7.5 3.3 1.3 4.7"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg>Chat<i class="dot" id="chatDot" hidden></i></button>
     <button data-v="Réglages"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Réglages</button>
   </nav>
+  <div id="noteSheet" hidden role="dialog" aria-modal="true" aria-labelledby="noteTitle">
+    <form id="noteForm">
+      <h3 id="noteTitle">Note</h3>
+      <p id="noteWhen"></p>
+      <textarea id="noteTxt" maxlength="500" placeholder="Ajoute une précision…"></textarea>
+      <div class="acts"><button type="button" class="btn ghost del" id="noteDel">Supprimer</button><button type="button" class="btn ghost" id="noteCancel">Annuler</button><button class="btn">Enregistrer</button></div>
+    </form>
+  </div>
   <div id="toast" class="hide" role="status"><span id="toastMsg"></span><button id="undo">Annuler</button></div>
 </div>
 
@@ -497,7 +521,7 @@ function listen(){
   if(!hid)return;
   const k=dkey(day);
   unsub=onSnapshot(query(collection(fs,'households',hid,'entries'),where('day','==',k)),{includeMetadataChanges:true},snap=>{
-    cache[k]=snap.docs.map(d=>({id:d.id,...d.data()})).filter(okEntry).map(({id,type,sub,start,span})=>({id,type,sub:sub||null,start,span})).sort((a,b)=>a.start-b.start);
+    cache[k]=snap.docs.map(d=>({id:d.id,...d.data()})).filter(okEntry).map(({id,type,sub,start,span,note})=>({id,type,sub:sub||null,start,span,...(note?{note}:{})})).sort((a,b)=>a.start-b.start);
     $('#sync').classList.toggle('off',snap.metadata.hasPendingWrites||snap.metadata.fromCache);
     $('#sync').title=snap.metadata.hasPendingWrites?'En attente de synchronisation':snap.metadata.fromCache?'Hors ligne':'Synchronisé';
     if(!dragging&&cv==='agenda')render();
@@ -512,8 +536,8 @@ function commit(k,next){
   for(const e of prev)if(!nid.has(e.id))b.delete(doc(col,e.id));
   for(const e of next){
     const o=prev.find(x=>x.id===e.id);
-    if(!o||o.type!==e.type||o.sub!==e.sub||o.start!==e.start||o.span!==e.span)
-      b.set(doc(col,e.id),{day:k,type:e.type,sub:e.sub||null,start:e.start,span:e.span,by:auth.currentUser.uid,updatedAt:serverTimestamp()});
+    if(!o||o.type!==e.type||o.sub!==e.sub||o.start!==e.start||o.span!==e.span||(o.note||'')!==(e.note||''))
+      b.set(doc(col,e.id),{day:k,type:e.type,sub:e.sub||null,start:e.start,span:e.span,...(e.note?{note:e.note}:{}),by:auth.currentUser.uid,updatedAt:serverTimestamp()});
   }
   cache[k]=next.slice().sort((a,b)=>a.start-b.start);render();
   b.commit().catch(err=>toast('Enregistrement impossible : '+err.code,false));
@@ -563,7 +587,7 @@ function render(){
         }
         const lbl=e.id==='draft'?`Créneau sélectionné ${tlabel(e.start)}`:`${byId[e.type].label}${e.sub?' '+SUBS[e.sub].label:''}, ${tlabel(e.start)} à ${tlabel(e.start+e.span)}`;
         if(fxOn()&&fx.id===e.id){cls+=' pop';style+=fxStyle()}
-        cells+=`<button class="${cls}" style="grid-column:span ${n};${style}" data-e="${e.id}" aria-label="${lbl}">${inner}${isF&&last?'<span class="grip" aria-hidden="true"></span>':''}</button>`;
+        cells+=`<button class="${cls}" style="grid-column:span ${n};${style}" data-e="${e.id}" aria-label="${lbl}${e.note?', avec une note':''}">${inner}${first&&e.note?'<i class="pen" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4"/></svg></i>':''}${isF&&last?'<span class="grip" aria-hidden="true"></span>':''}</button>`;
       }else if(ghost[i]){
         const g=ghost[i];
         if(i!==a&&ghost[i-1]===g)continue;
@@ -658,6 +682,51 @@ function removeSel(){
   if(e)fx={from:e.start,to:e.start+e.span,t:Date.now()};navigator.vibrate?.(10);
   focus=null;expanded=null;dial.hidden=true;commit(k,list().filter(x=>x.id!==id));
 }
+
+// Long press (1.5 s) on an attributed slot: write a note. The stretch grip keeps its own gesture.
+const HOLD_MS=1500;
+let hold=null;
+function cancelHold(){if(!hold)return;clearTimeout(hold.t);hold.el.classList.remove('hold');hold=null}
+rowsEl.addEventListener('pointerdown',ev=>{
+  const g=ev.target.closest('.seg[data-e]');
+  if(!g||ev.target.closest('.grip')||g.dataset.e==='draft'||dragging)return;
+  cancelHold();
+  hold={el:g,id:g.dataset.e,x:ev.clientX,y:ev.clientY,t:setTimeout(()=>{
+    const id=hold.id;cancelHold();swallow=true;setTimeout(()=>swallow=false,700);
+    navigator.vibrate?.(15);openNote(id);
+  },HOLD_MS)};
+  setTimeout(()=>{if(hold&&hold.el===g)g.classList.add('hold')},200);
+});
+window.addEventListener('pointermove',ev=>{if(hold&&Math.hypot(ev.clientX-hold.x,ev.clientY-hold.y)>10)cancelHold()});
+['pointerup','pointercancel'].forEach(t=>window.addEventListener(t,cancelHold));
+scroller.addEventListener('scroll',cancelHold,{passive:true});
+rowsEl.addEventListener('contextmenu',e=>{if(e.target.closest('.seg'))e.preventDefault()});
+
+let noteId=null;
+function openNote(id){
+  const e=list().find(x=>x.id===id);if(!e)return;
+  if(focus)close();
+  noteId=id;
+  $('#noteTitle').textContent=e.note?'Modifier la note':'Ajouter une note';
+  $('#noteWhen').textContent=`${byId[e.type].label}${e.sub?' · '+SUBS[e.sub].label:''}, ${tlabel(e.start)} à ${tlabel(e.start+e.span)}`;
+  $('#noteTxt').value=e.note||'';$('#noteDel').hidden=!e.note;
+  $('#noteSheet').hidden=false;setTimeout(()=>$('#noteTxt').focus(),280);
+}
+function closeNote(){$('#noteSheet').hidden=true;noteId=null;document.activeElement?.blur?.()}
+function saveNote(text){
+  const L=list().map(e=>({...e})), e=L.find(x=>x.id===noteId);if(!e)return closeNote();
+  const t=text.trim().slice(0,500);
+  if((e.note||'')===t)return closeNote();
+  snapshot();
+  if(t)e.note=t;else delete e.note;
+  fx={id:e.id,t:Date.now()};
+  const k=dkey(day);closeNote();commit(k,L);
+}
+$('#noteForm').onsubmit=ev=>{ev.preventDefault();saveNote($('#noteTxt').value)};
+$('#noteDel').onclick=()=>saveNote('');
+$('#noteCancel').onclick=closeNote;
+$('#noteSheet').addEventListener('pointerdown',ev=>{if(ev.target.id==='noteSheet')closeNote()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&noteId)closeNote()});
 
 // Slot & segment taps
 let swallow=false;

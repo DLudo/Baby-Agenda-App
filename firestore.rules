@@ -43,7 +43,8 @@ service cloud.firestore {
       match /entries/{eid} {
         allow read, delete: if isMember(hid);
         allow create, update: if isMember(hid)
-          && request.resource.data.keys().hasOnly(['day', 'type', 'sub', 'start', 'span', 'by', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['day', 'type', 'sub', 'start', 'span', 'note', 'by', 'updatedAt'])
+          && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 500))
           && request.resource.data.day is string
           && request.resource.data.start is int && request.resource.data.start >= 0
           && request.resource.data.span is int && request.resource.data.span >= 1
