@@ -1072,23 +1072,60 @@ async function buildReport(){
   const fd=(d,o)=>d.toLocaleDateString('fr-FR',o);
   const notes=docs.filter(e=>e.note).sort((a,b)=>a.day<b.day?-1:a.day>b.day?1:a.start-b.start);
 
-  const pdf=new jsPDF({unit:'mm',format:'a4'}), W=210, M=16, CW=W-2*M;
+  const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'landscape'});
+  let W=297, M=12, CW=W-2*M;
   const INK=[31,26,46], MUTED=[122,113,144], ACC=[139,108,246], LINE=[232,224,240];
   let y=0;
   const T=(t,x,yy,o)=>pdf.text(pdfTxt(t),x,yy,o);
   const font=(sz,st='normal',c=INK)=>{pdf.setFont('helvetica',st);pdf.setFontSize(sz);pdf.setTextColor(...c)};
-  const need=h=>{if(y+h>282){pdf.addPage();y=18}};
-  const h2=t=>{need(16);y+=4;font(13,'bold');T(t,M,y);y+=3;pdf.setDrawColor(...LINE);pdf.setLineWidth(.3);pdf.line(M,y,W-M,y);y+=6};
+  const need=h=>{if(y+h>282){pdf.addPage('a4','portrait');y=18}};
+  const h2=t=>{need(28);y+=4;font(13,'bold');T(t,M,y);y+=3;pdf.setDrawColor(...LINE);pdf.setLineWidth(.3);pdf.line(M,y,W-M,y);y+=6};
 
-  // Header band
-  pdf.setFillColor(...ACC);pdf.rect(0,0,W,34,'F');pdf.setFillColor(196,169,255);pdf.rect(0,34,W,1.2,'F');
-  font(20,'bold',[255,255,255]);T('Agenda bébé',M,15);
-  font(11,'normal',[255,255,255]);T(`Rapport du ${fd(days[0],{day:'numeric',month:'long'})} au ${fd(days[N-1],{day:'numeric',month:'long',year:'numeric'})}`,M,23);
-  font(8.5,'normal',[240,234,255]);T(`Généré le ${fd(new Date(),{day:'numeric',month:'long',year:'numeric'})}`,M,29);
-  y=46;
+  const who=[baby.first,baby.last].filter(Boolean).join(' ')||'Bébé';
+  // Page 1, landscape: sleep diary, one line per day, one square per hour, quarter hours filled inside.
+  pdf.setFillColor(...ACC);pdf.rect(0,0,W,20,'F');
+  font(15,'bold',[255,255,255]);T(`Agenda du sommeil · ${who}`,M,9.5);
+  font(9.5,'normal',[255,255,255]);T(`Du ${fd(days[0],{day:'numeric',month:'long'})} au ${fd(days[N-1],{day:'numeric',month:'long',year:'numeric'})}${baby.birth?' · '+ageStr(baby.birth):''}`,M,15.5);
+  font(8,'normal',[240,234,255]);T(`Généré le ${fd(new Date(),{day:'numeric',month:'long',year:'numeric'})}`,W-M,15.5,{align:'right'});
+  const PC={sommeil:[75,63,168],sieste:[154,134,242],somnolence:[150,214,190],coucher:[58,125,107],lever:[242,193,78],repas:[245,158,91],lait:[90,169,230],pleurs:[224,80,122]};
+  const LW=24, cw=(CW-LW)/24, rh=Math.min(cw,9.6), gx=M+LW, gy=31;
+  // hour header
+  for(let c=0;c<24;c++){const hr=(START+c)%24;font(7,'bold',MUTED);T(`${hr}h`,gx+c*cw+1,gy-2)}
+  for(let d=0;d<N;d++){
+    const ry=gy+d*rh, E=docs.filter(e=>e.day===keys[d]);
+    font(7.5,'bold',INK);T(fd(days[d],{weekday:'short'}).replace('.',''),M,ry+rh/2-0.4);
+    font(7,'normal',MUTED);T(fd(days[d],{day:'numeric',month:'short'}).replace('.',''),M,ry+rh/2+3);
+    // night background, 20h to 7h
+    for(let c=0;c<24;c++){const hr=(START+c)%24;if(hr>=20||hr<7){pdf.setFillColor(243,240,250);pdf.rect(gx+c*cw,ry,cw,rh,'F')}}
+    for(const e of E){
+      const col=PC[e.type]||[200,200,200], bad=HARD.includes(e.sub);
+      for(let i=e.start;i<Math.min(SLOTS,e.start+e.span);i++){
+        const x=gx+Math.floor(i/4)*cw+(i%4)*cw/4;
+        pdf.setFillColor(...col);pdf.rect(x,ry+0.6,cw/4+0.05,rh-1.2,'F');
+        if(bad){pdf.setFillColor(200,30,50);pdf.rect(x,ry+rh-2.2,cw/4+0.05,1.4,'F')}
+      }
+      if(e.note){const x=gx+Math.floor(e.start/4)*cw+(e.start%4)*cw/4;pdf.setFillColor(255,255,255);pdf.setDrawColor(...INK);pdf.setLineWidth(.3);pdf.circle(x+1.4,ry+2,0.85,'FD')}
+    }
+    // grid: hour squares, light quarter ticks
+    pdf.setDrawColor(205,198,222);pdf.setLineWidth(.25);
+    for(let c=0;c<24;c++){pdf.rect(gx+c*cw,ry,cw,rh,'S');pdf.setDrawColor(228,223,238);pdf.setLineWidth(.1);
+      for(let q=1;q<4;q++){const x=gx+c*cw+q*cw/4;pdf.line(x,ry+rh-1,x,ry+rh)}
+      pdf.setDrawColor(205,198,222);pdf.setLineWidth(.25)}
+  }
+  // legend
+  let ly=gy+N*rh+7, lx=M;
+  const leg=(draw,label)=>{const w=pdf.getTextWidth(pdfTxt(label))+9;if(lx+w>W-M){lx=M;ly+=5.5}draw(lx,ly);font(8,'normal',INK);T(label,lx+5.5,ly);lx+=w+3};
+  font(8,'normal',INK);
+  for(const it of ITEMS)leg((x,yy)=>{pdf.setFillColor(...(PC[it.id]||[200,200,200]));pdf.rect(x,yy-3,4,4,'F')},it.label);
+  leg((x,yy)=>{pdf.setFillColor(200,30,50);pdf.rect(x,yy-0.8,4,1.4,'F')},'Difficile, agité ou intense');
+  leg((x,yy)=>{pdf.setFillColor(255,255,255);pdf.setDrawColor(...INK);pdf.setLineWidth(.3);pdf.circle(x+2,yy-1,0.85,'FD')},'Note (détail en fin de rapport)');
+  leg((x,yy)=>{pdf.setFillColor(243,240,250);pdf.setDrawColor(205,198,222);pdf.rect(x,yy-3,4,4,'FD')},'Nuit (20h-7h)');
+  font(7.5,'normal',MUTED);T('1 carré = 1 heure, découpé en quarts d\'heure. La journée va de 7h à 6h le lendemain.',M,ly+6);
+
+  // Next pages, portrait: figures, charts, details and notes.
+  pdf.addPage('a4','portrait');W=210;M=16;CW=W-2*M;y=18;
 
   // Baby
-  const who=[baby.first,baby.last].filter(Boolean).join(' ')||'Bébé';
   const W8=(baby.weights||[]).slice().sort((a,b)=>a.d<b.d?-1:1), lastW=W8[W8.length-1];
   const FEED={sein:'Allaitement',biberon:'Biberon',mixte:'Allaitement mixte'};
   font(15,'bold');T(who,M,y);y+=6;
@@ -1145,7 +1182,7 @@ async function buildReport(){
 
   // Footer
   const n=pdf.getNumberOfPages();
-  for(let i=1;i<=n;i++){pdf.setPage(i);font(7.5,'normal',MUTED);T(`${who} · Agenda bébé`,M,291);T(`${i} / ${n}`,W-M,291,{align:'right'})}
+  for(let i=1;i<=n;i++){pdf.setPage(i);const pw=pdf.internal.pageSize.getWidth(), ph=pdf.internal.pageSize.getHeight();font(7.5,'normal',MUTED);T(`${who} · Agenda bébé`,12,ph-6);T(`${i} / ${n}`,pw-12,ph-6,{align:'right'})}
   const name=`rapport-${(baby.first||'bebe').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${keys[N-1]}.pdf`;
   return new File([pdf.output('blob')],name,{type:'application/pdf'});
 }
