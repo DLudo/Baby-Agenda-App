@@ -39,7 +39,7 @@ html:root[data-mode=light]{color-scheme:light!important}html:root[data-mode=dark
 html,body{height:100%;min-height:100dvh;margin:0;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 body{-webkit-user-select:none;user-select:none;touch-action:manipulation}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,"SF Pro Text",system-ui,sans-serif;overflow:hidden}
-body::before{content:"";position:fixed;inset:0;pointer-events:none;background:
+body::before{content:"";position:fixed;inset:0;height:var(--app-h,auto);pointer-events:none;background:
  radial-gradient(42vmax 34vmax at 8% 2%,light-dark(rgba(201,178,255,.55),rgba(120,90,220,.28)),transparent 70%),
  radial-gradient(38vmax 30vmax at 100% 28%,light-dark(rgba(255,196,160,.55),rgba(255,150,120,.10)),transparent 70%),
  radial-gradient(46vmax 36vmax at 0% 78%,light-dark(rgba(255,214,226,.6),rgba(200,110,170,.12)),transparent 70%),
@@ -48,7 +48,7 @@ button{-webkit-appearance:none;appearance:none;margin:0;padding:0;font:inherit;l
 button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 svg.i{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
-.app{position:fixed;top:0;right:0;bottom:0;left:0;z-index:1;max-width:440px;margin:0 auto;display:flex;flex-direction:column}
+.app{position:fixed;top:0;right:0;bottom:0;left:0;height:var(--app-h,auto);z-index:1;max-width:440px;margin:0 auto;display:flex;flex-direction:column}
 header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px}
 .nav-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--glass2);border:1px solid var(--edge);box-shadow:var(--soft);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .nav-btn{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
@@ -426,6 +426,16 @@ details.diag pre{white-space:pre-wrap;word-break:break-all;font-size:11px;max-he
 </div>
 
 <script>
+// iOS home-screen app: WebKit computes a viewport shorter than the screen (gap above the home indicator).
+// Size the app on the physical screen instead.
+if(navigator.standalone){
+  // With the keyboard open, follow the visible area so the chat field stays above it.
+  const fit=()=>{const portrait=matchMedia('(orientation: portrait)').matches, full=portrait?Math.max(screen.height,screen.width):Math.min(screen.height,screen.width);
+    const vv=window.visualViewport, h=vv&&vv.height<full*.75?Math.round(vv.height):full;
+    document.documentElement.style.setProperty('--app-h',h+'px')};
+  fit();addEventListener('orientationchange',()=>setTimeout(fit,300));addEventListener('resize',fit);
+  window.visualViewport&&visualViewport.addEventListener('resize',fit);
+}
 // Small diagnostics journal (last 40 events), shown on the sign-in screen to help debug a device.
 window.diag=function(m){try{const L=JSON.parse(localStorage.getItem('agenda-diag')||'[]');L.push(new Date().toISOString().slice(5,19)+' '+String(m).slice(0,240));localStorage.setItem('agenda-diag',JSON.stringify(L.slice(-40)))}catch(e){}};
 addEventListener('error',e=>diag('error: '+(e.message||e.type)));
