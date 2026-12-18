@@ -1090,7 +1090,7 @@ async function buildReport(){
   const docs=(await getDocs(query(collection(fs,'households',hid,'entries'),where('day','in',keys)))).docs.map(d=>d.data()).filter(e=>byId[e.type]);
   const per=keys.map(k=>{
     const E=docs.filter(e=>e.day===k), sum=t=>E.filter(e=>e.type===t).reduce((a,e)=>a+e.span*15,0);
-    return {k,nuit:sum('sommeil'),sieste:sum('sieste'),pleurs:E.filter(e=>e.type==='pleurs').length,repas:E.filter(e=>e.type==='repas').length,
+    return {k,nuit:sum('sommeil'),sieste:sum('sieste'),repas:E.filter(e=>e.type==='repas').length,
       lait:E.filter(e=>e.type==='lait').length,easy:E.filter(e=>EASY.includes(e.sub)).length,hard:E.filter(e=>HARD.includes(e.sub)).length,n:E.length};
   });
   const filled=per.filter(p=>p.n).length||1, avg=fn=>per.reduce((a,p)=>a+fn(p),0)/filled, dec=v=>v.toFixed(1).replace('.',',');
@@ -1160,12 +1160,12 @@ async function buildReport(){
 
   // Key figures
   h2('En moyenne par jour noté');
-  const tiles=[[hm(avg(p=>p.nuit+p.sieste)),'de sommeil'],[hm(avg(p=>p.sieste)),'de siestes'],[dec(avg(p=>p.pleurs)),'épisodes de pleurs'],
-    [dec(avg(p=>p.repas)),'repas'],[dec(avg(p=>p.lait)),'prises de lait'],[dec(avg(p=>p.repas+p.lait)),'repas, lait compris']];
-  const tw=(CW-10)/3;
-  tiles.forEach(([v,l],i)=>{const x=M+(i%3)*(tw+5), yy=y+Math.floor(i/3)*22;
+  // Sleep on the first row, meals on the second.
+  const tiles=[[[hm(avg(p=>p.nuit+p.sieste)),'de sommeil'],[hm(avg(p=>p.sieste)),'de siestes']],
+    [[dec(avg(p=>p.repas)),'repas'],[dec(avg(p=>p.lait)),'prises de lait'],[dec(avg(p=>p.repas+p.lait)),'repas, lait compris']]];
+  tiles.forEach((r,j)=>{const tw=(CW-5*(r.length-1))/r.length;r.forEach(([v,l],i)=>{const x=M+i*(tw+5), yy=y+j*22;
     pdf.setFillColor(246,242,252);pdf.roundedRect(x,yy,tw,18,3,3,'F');
-    font(14,'bold');T(v,x+5,yy+8.5);font(8.5,'normal',MUTED);T(l,x+5,yy+14)});
+    font(14,'bold');T(v,x+5,yy+8.5);font(8.5,'normal',MUTED);T(l,x+5,yy+14)})});
   y+=46;
   font(8,'normal',MUTED);T(`${per.filter(p=>p.n).length} jour(s) sur ${N} comportent des saisies.`,M,y-2);y+=2;
 
@@ -1183,15 +1183,14 @@ async function buildReport(){
     y=base+11;
   };
   chart('Sommeil par jour',per.map(p=>[p.nuit,p.sieste]),[[139,108,246],[196,169,255]],hm,[[[139,108,246],'Sommeil'],[[196,169,255],'Siestes']]);
-  chart('Pleurs par jour (épisodes)',per.map(p=>[p.pleurs]),[[217,97,142]],v=>String(v));
   chart('Repas par jour (lait compris)',per.map(p=>[p.lait,p.repas]),[[90,169,230],[245,158,91]],v=>String(v),[[[90,169,230],baby.feed==='sein'?'Tétées':baby.feed==='biberon'?'Biberons':'Tétées et biberons'],[[245,158,91],'Repas']]);
 
-  // Daily table
-  h2('Détail jour par jour');
-  const cols=[['Jour',34],['Sommeil',24],['Siestes',24],['Repas',18],['Lait',16],['Pleurs',18],['Faciles',22],['Difficiles',22]];
+  // Daily table, kept in one piece
+  need(28+6.6*(N+1));h2('Détail jour par jour');
+  const cols=[['Jour',38],['Sommeil',26],['Siestes',26],['Repas',20],['Lait',20],['Faciles',24],['Difficiles',24]];
   const row=(cells,bold,fill)=>{need(7);if(fill){pdf.setFillColor(248,245,252);pdf.rect(M,y-4.6,CW,6.6,'F')}let x=M+2;cells.forEach((c,i)=>{font(8.5,bold?'bold':'normal',bold?MUTED:INK);T(c,x,y);x+=cols[i][1]});y+=6.6};
   row(cols.map(c=>c[0]),true);
-  per.forEach((p,i)=>row([fd(days[i],{weekday:'short',day:'numeric',month:'short'}).replace('.',''),p.nuit?hm(p.nuit):'–',p.sieste?hm(p.sieste):'–',p.repas,p.lait,p.pleurs,p.easy,p.hard].map(String),false,i%2===0));
+  per.forEach((p,i)=>row([fd(days[i],{weekday:'short',day:'numeric',month:'short'}).replace('.',''),p.nuit?hm(p.nuit):'–',p.sieste?hm(p.sieste):'–',p.repas,p.lait,p.easy,p.hard].map(String),false,i%2===0));
 
   // Notes
   h2(`Notes (${notes.length})`);
