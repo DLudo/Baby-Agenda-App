@@ -1066,6 +1066,8 @@ async function renderStats(){
   const cMax=Math.max(60,...per.map(p=>p.cry),cBand?cBand.hi:0);
   // 3 h of crying or more on 3 days out of 7 before 5 months (Rome IV research threshold): a support card.
   const longCry=per.filter(p=>p.cry>=180).length, care=longCry>=3&&(P.aw==null||P.aw<21.7);
+  // Meals: every milk feed (breast or bottle) and every meal counts once, whatever its length.
+  const milk=baby.feed==='sein'?['Tétées','tétée','tétées']:baby.feed==='biberon'?['Biberons','biberon','biberons']:['Tétées et biberons','prise de lait','prises de lait'];
   $('#stBody').innerHTML=!anyData?'<p class="empty">Aucune activité notée cette semaine : les graphiques apparaîtront au fil des saisies.</p>':`
   <div class="tiles">
     <div class="tile"><b>${hm(avg(p=>p.sieste+p.nuit))}</b><span>de sommeil / jour</span></div>
@@ -1082,16 +1084,16 @@ async function renderStats(){
     ${cBand?`<p class="leg">${cr?'<span><i class="lg-age"></i>Habituel à son âge</span>':'<span><i class="lg-own"></i>Son couloir</span>'}</p>`:''}
     ${chart('cP',per.map(p=>[p.cry]),cMax,'#D9618E',null,hm,i=>`${fd(i)} : ${hm(per[i].cry)} de pleurs (${per[i].pleurs} épisode${per[i].pleurs>1?'s':''})`)}
     ${cr?`<p class="fine">Repère d'âge : moyenne plus ou moins un écart type des pleurs et de l'agitation à cet âge (méta-analyse de Wolke et al., 2017). Les pleurs culminent vers 6 semaines, puis diminuent nettement vers 3 mois.</p>`:''}</div>
-  <div class="card"><h2>Moments faciles et difficiles</h2><p class="sub2">Activités notées faciles ou difficiles, par jour.</p>
-    <p class="leg"><span><i style="background:#2F9E8F"></i>Facile, calme, léger</span><span><i style="background:#E07A3F"></i>Difficile, agité, intense</span></p>
-    ${chart('cD',per.map(p=>[p.easy,p.hard]),Math.max(...per.map(p=>p.easy+p.hard)),'#2F9E8F','#E07A3F',v=>v,i=>`${fd(i)} : ${per[i].easy} facile(s), ${per[i].hard} difficile(s)`)}</div>
+  <div class="card"><h2>Repas</h2><p class="sub2">Prises de lait, au sein ou au biberon, et repas notés, par jour.</p>
+    <p class="leg"><span><i style="background:#4A8FD9"></i>${milk[0]}</span><span><i style="background:#EE9A5D"></i>Repas</span></p>
+    ${chart('cR',per.map(p=>[p.lait,p.repas]),Math.max(...per.map(p=>p.lait+p.repas)),'#4A8FD9','#EE9A5D',v=>v,i=>{const p=per[i],n=p.lait+p.repas;return `${fd(i)} : ${n} prise${n>1?'s':''} (${p.lait} ${p.lait>1?milk[2]:milk[1]}, ${p.repas} repas)`})}</div>
   <div class="tiles" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px">
     <div class="tile"><b>${avg(p=>p.repas).toFixed(1).replace('.',',')}</b><span>repas / jour</span></div>
     <div class="tile"><b>${avg(p=>p.lait).toFixed(1).replace('.',',')}</b><span>prises de lait / jour</span></div>
   </div>
   <details class="tbl card" style="margin-top:14px"><summary>Voir les données</summary>
-    <table><thead><tr><th>Jour</th><th>Sommeil</th><th>Siestes</th><th>Pleurs</th><th>Facile</th><th>Difficile</th></tr></thead><tbody>
-    ${per.map((p,i)=>`<tr><td>${wd(days[i])} ${days[i].getDate()}</td><td>${hm(p.nuit)}</td><td>${hm(p.sieste)}</td><td>${hm(p.cry)}</td><td>${p.easy}</td><td>${p.hard}</td></tr>`).join('')}
+    <table><thead><tr><th>Jour</th><th>Sommeil</th><th>Siestes</th><th>Pleurs</th><th>Lait</th><th>Repas</th></tr></thead><tbody>
+    ${per.map((p,i)=>`<tr><td>${wd(days[i])} ${days[i].getDate()}</td><td>${hm(p.nuit)}</td><td>${hm(p.sieste)}</td><td>${hm(p.cry)}</td><td>${p.lait}</td><td>${p.repas}</td></tr>`).join('')}
     </tbody></table></details>`;
   if(!anyData)return;
   drawBands('#cS',P.ok?[{lo:P.lo,hi:P.hi,cls:'own'+(P.solid?'':' tentative')}]:[],lines,Math.max(sMax,1));
