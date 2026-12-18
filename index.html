@@ -1041,11 +1041,9 @@ async function renderStats(){
     const I=dayInfo(docs,k,today), E=I.E;
     const sum=t=>E.filter(e=>t.includes(e.type)).reduce((a,e)=>a+e.span*15,0);
     return {k,sieste:sum(['sieste']),nuit:sum(['sommeil']),cry:sum(['pleurs']),pleurs:E.filter(e=>e.type==='pleurs').length,complete:I.complete,
-      easy:E.filter(e=>EASY.includes(e.sub)).length,hard:E.filter(e=>HARD.includes(e.sub)).length,
       repas:E.filter(e=>e.type==='repas').length,lait:E.filter(e=>e.type==='lait').length,n:E.length};
   });
   const filled=per.filter(p=>p.n).length||1, avg=fn=>per.reduce((a,p)=>a+fn(p),0)/filled;
-  const totE=per.reduce((a,p)=>a+p.easy,0), totH=per.reduce((a,p)=>a+p.hard,0);
   const wd=d=>d.toLocaleDateString('fr-FR',{weekday:'short'}).replace('.','');
   const dayRow=`<div class="days">${days.map((d,i)=>`<span class="${i===6?'t':''}">${wd(d)}<br>${d.getDate()}</span>`).join('')}</div>`;
   const chart=(id,vals,max,c1,c2,label,tip)=>{
@@ -1072,7 +1070,7 @@ async function renderStats(){
   <div class="tiles">
     <div class="tile"><b>${hm(avg(p=>p.sieste+p.nuit))}</b><span>de sommeil / jour</span></div>
     <div class="tile"><b>${hm(avg(p=>p.cry))}</b><span>de pleurs / jour</span></div>
-    <div class="tile"><b>${totE+totH?Math.round(totH/(totE+totH)*100):0} %</b><span>de moments difficiles</span></div>
+    <div class="tile"><b>${avg(p=>p.repas+p.lait).toFixed(1).replace('.',',')}</b><span>repas / jour, lait compris</span></div>
   </div>
   <div class="card"><h2>Sommeil</h2><p class="sub2">Siestes et sommeil, en heures par jour.</p>
     <p class="leg"><span><i style="background:#8B6CF6"></i>Sommeil</span><span><i style="background:#C4A9FF"></i>Siestes</span>${P.ok?`<span><i class="lg-own"></i>Son couloir</span>`:''}${lines.length?`<span><i class="lg-p"></i>Bornes de son âge</span>`:''}</p>
@@ -1115,7 +1113,6 @@ async function buildReport(){
       lait:E.filter(e=>e.type==='lait').length,easy:E.filter(e=>EASY.includes(e.sub)).length,hard:E.filter(e=>HARD.includes(e.sub)).length,n:E.length};
   });
   const filled=per.filter(p=>p.n).length||1, avg=fn=>per.reduce((a,p)=>a+fn(p),0)/filled, dec=v=>v.toFixed(1).replace('.',',');
-  const totE=per.reduce((a,p)=>a+p.easy,0), totH=per.reduce((a,p)=>a+p.hard,0);
   const fd=(d,o)=>d.toLocaleDateString('fr-FR',o);
   const notes=docs.filter(e=>e.note).sort((a,b)=>a.day<b.day?-1:a.day>b.day?1:a.start-b.start);
 
@@ -1183,7 +1180,7 @@ async function buildReport(){
   // Key figures
   h2('En moyenne par jour noté');
   const tiles=[[hm(avg(p=>p.nuit+p.sieste)),'de sommeil'],[hm(avg(p=>p.sieste)),'de siestes'],[dec(avg(p=>p.pleurs)),'épisodes de pleurs'],
-    [dec(avg(p=>p.repas)),'repas'],[dec(avg(p=>p.lait)),'prises de lait'],[(totE+totH?Math.round(totH/(totE+totH)*100):0)+' %','de moments difficiles']];
+    [dec(avg(p=>p.repas)),'repas'],[dec(avg(p=>p.lait)),'prises de lait'],[dec(avg(p=>p.repas+p.lait)),'repas, lait compris']];
   const tw=(CW-10)/3;
   tiles.forEach(([v,l],i)=>{const x=M+(i%3)*(tw+5), yy=y+Math.floor(i/3)*22;
     pdf.setFillColor(246,242,252);pdf.roundedRect(x,yy,tw,18,3,3,'F');
@@ -1206,7 +1203,7 @@ async function buildReport(){
   };
   chart('Sommeil par jour',per.map(p=>[p.nuit,p.sieste]),[[139,108,246],[196,169,255]],hm,[[[139,108,246],'Sommeil'],[[196,169,255],'Siestes']]);
   chart('Pleurs par jour (épisodes)',per.map(p=>[p.pleurs]),[[217,97,142]],v=>String(v));
-  chart('Moments faciles et difficiles',per.map(p=>[p.easy,p.hard]),[[47,158,143],[224,122,63]],v=>String(v),[[[47,158,143],'Facile, calme, léger'],[[224,122,63],'Difficile, agité, intense']]);
+  chart('Repas par jour (lait compris)',per.map(p=>[p.lait,p.repas]),[[90,169,230],[245,158,91]],v=>String(v),[[[90,169,230],baby.feed==='sein'?'Tétées':baby.feed==='biberon'?'Biberons':'Tétées et biberons'],[[245,158,91],'Repas']]);
 
   // Daily table
   h2('Détail jour par jour');
