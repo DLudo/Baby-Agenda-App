@@ -113,6 +113,11 @@ header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;
 #noteSheet textarea{width:100%;min-height:110px;resize:none;padding:14px 16px;border-radius:18px;border:1px solid var(--edge);background:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.06));color:var(--ink);font:inherit;font-size:16px;line-height:1.4}
 #noteSheet textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
 #noteSheet .acts{display:flex;gap:8px;margin-top:12px}
+.tags{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 12px}
+.tags[hidden]{display:none}
+.tag{height:36px;padding:0 13px;border-radius:999px;font-weight:700;font-size:14px;color:var(--ink);background:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.07));border:1px solid light-dark(rgba(31,26,46,.10),rgba(255,255,255,.12))}
+.tag[aria-pressed=true]{background:var(--bgc,var(--accent));color:var(--fgc,#fff);border-color:transparent;box-shadow:0 6px 14px -8px var(--bgc,var(--accent))}
+.tag[aria-pressed=true]::before{content:"✓ "}
 #noteSheet .acts .btn{flex:1;padding:0 12px;font-size:15px}
 #noteSheet .acts .del{flex:none;color:#C0392B}
 @keyframes sheetUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
@@ -184,6 +189,26 @@ input:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 .code output{flex:1;font:600 14px/1.3 ui-monospace,Menlo,monospace;padding:12px 14px;border-radius:14px;background:var(--glass2);border:1px solid var(--edge);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 .code .btn{height:44px;padding:0 16px;font-size:14px}
 .card+.card{margin-top:14px}
+/* Speed dial & custom activities: kept apart from the account settings */
+.card.acts{margin-top:28px;background:linear-gradient(160deg,light-dark(rgba(222,210,255,.75),rgba(139,108,246,.20)),light-dark(rgba(255,226,214,.7),rgba(200,110,170,.12)));border:1px solid light-dark(rgba(139,108,246,.35),rgba(196,169,255,.25))}
+.card.acts h3{margin:16px 0 8px 4px;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;display:flex;justify-content:space-between}
+.card.acts h3 b{color:var(--accent)}
+.alist{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.alist li{display:flex;align-items:center;gap:10px;padding:5px 5px 5px 6px;border-radius:16px;background:var(--glass2);border:1px solid var(--edge)}
+.alist li.new{outline:2px solid var(--accent);outline-offset:1px}
+.alist li>b{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alist li>b small{font-weight:600;color:var(--muted);font-size:12px;margin-left:6px}
+.alist .ac{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;color:var(--fgc);background:var(--bgc)}
+.alist .ac svg{width:18px;height:18px}
+.alist img{width:36px;height:36px;object-fit:contain;flex:none}
+.alist .x{width:36px;height:36px}
+.alist .x:disabled{opacity:.3}
+.alist .add{color:var(--accent)}
+.alist .empty{margin:4px}
+.newact{display:grid;gap:10px;margin-top:6px}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}
+.swatches button{width:34px;height:34px;border-radius:50%;background:var(--bgc);border:2px solid transparent;box-shadow:inset 0 0 0 1px rgba(31,26,46,.08)}
+.swatches button[aria-checked=true]{border-color:var(--ink)}
 .who{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;color:var(--muted);font-size:14px}
 .who .btn{height:40px;padding:0 14px;font-size:14px}
 .sync{position:absolute;top:calc(env(safe-area-inset-top,0px) + 6px);right:18px;width:8px;height:8px;border-radius:50%;background:#4FC184;box-shadow:0 0 8px #4FC184;z-index:5}
@@ -436,6 +461,21 @@ details.diag pre{white-space:pre-wrap;word-break:break-all;font-size:11px;max-he
       <div class="code"><output id="famCode">–</output><button class="btn ghost" id="copyCode">Copier</button></div>
       <p class="members" id="members"></p>
     </div>
+    <div class="card acts" id="actsCard">
+      <h2>Speed dial et activités</h2>
+      <p class="sub2">Le speed dial garde au plus <span class="dmax"></span> activités. Pour y placer une nouvelle activité quand il est plein, retires-en d'abord une.</p>
+      <h3>Dans le speed dial <b id="dialCount"></b></h3>
+      <ul class="alist" id="dialList"></ul>
+      <h3>Hors du speed dial</h3>
+      <ul class="alist" id="offList"></ul>
+      <p class="msg" id="mActs"></p>
+      <h3>Créer une activité</h3>
+      <form class="newact" id="fAct">
+        <input id="aName" maxlength="24" autocomplete="off" placeholder="Nom (ex. Bain, Promenade)" aria-label="Nom de l'activité" required>
+        <div class="swatches" id="aColor" role="radiogroup" aria-label="Couleur"></div>
+        <button class="btn ghost">Créer l'activité</button>
+      </form>
+    </div>
   </section>
   <nav class="menu" aria-label="Menu principal">
     <button data-v="Statistiques"><svg class="i" viewBox="0 0 24 24"><path d="M5 20v-8M12 20V5M19 20v-5"/></svg>Stats</button>
@@ -447,6 +487,7 @@ details.diag pre{white-space:pre-wrap;word-break:break-all;font-size:11px;max-he
     <form id="noteForm">
       <h3 id="noteTitle">Note</h3>
       <p id="noteWhen"></p>
+      <div class="tags" id="noteTags" role="group" aria-label="Statut"></div>
       <textarea id="noteTxt" maxlength="500" placeholder="Ajoute une précision…"></textarea>
       <div class="acts"><button type="button" class="btn ghost del" id="noteDel">Supprimer</button><button type="button" class="btn ghost" id="noteCancel">Annuler</button><button class="btn">Enregistrer</button></div>
     </form>
@@ -512,8 +553,10 @@ const ICON={
   pleurs:'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z',
   somnolence:'M4 9h5l-5 6h5M13 4h4l-4 5h4M13 14h6l-6 6h6',
   sommeil:'M3 18h18M5 18v-5a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v5M15 4h4l-4 4h4',
-  trash:'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'
+  trash:'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  custom:'M12 3.5l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8Z'
 };
+const ico=t=>ICON[t]||ICON.custom;
 const ITEMS=[
   {id:'repas',label:'Repas',bg:'#FFC9A6',fg:'#6E3511',subs:['facile','difficile']},
   {id:'sieste',label:'Sieste',bg:'#CDBEFF',fg:'#35236F',subs:['facile','difficile']},
@@ -532,12 +575,39 @@ const SUBS={
   calme:{label:'Calme',bg:'#93DDB2',fg:'#0E4A2A'},
   agite:{label:'Agité',bg:'#F29097',fg:'#5E1018'}
 };
+// Status tags offered in the note sheet, per activity (stored as their label in `tags`).
+const TAGS={
+  lait:['Pleurs','Somnolent','Difficile','Faible quantité','Douloureux','Toux','Nausée','Régurgitation'],
+  repas:['Difficile','Échec','Somnolent','Distrait','Opposition','Toux','Nausée','Régurgitation'],
+  sommeil:['Agité','Ronflements','Sueurs'],
+  sieste:['Difficile','Agitée','Courte','Ronflements'],
+  coucher:['Difficile','Pleurs','Hurlements','Opposition'],
+  lever:['Difficile','Fatigué','Pleurs'],
+  pleurs:['Larmes','Intense','Salive','Fièvre','Vomissements','Spasmes']
+};
+const tagsFor=t=>TAGS[t]||[];
 // Illustrations (icons/acts/<type>[-<sub>].webp); activities without one keep their line icon in a circle.
 const ART=new Set(['lait','repas','repas-facile','repas-difficile','lever','lever-facile','lever-difficile','coucher','coucher-facile','coucher-difficile','pleurs','pleurs-intense','sieste','somnolence','sommeil','sommeil-agite']);
 const art=(t,sb)=>ART.has(t+'-'+sb)?t+'-'+sb:ART.has(t)?t:null;
 const img=(k,cls='ai')=>`<img class="${cls}" src="/icons/acts/${k}.webp" alt="" draggable="false">`;
 ART.forEach(k=>{const i=new Image();i.src=`/icons/acts/${k}.webp`});
 const byId=Object.fromEntries(ITEMS.map(x=>[x.id,x]));
+// Custom activities (household fields `acts` and `dial`): the speed dial holds as many items as the built-in list.
+const DIAL_MAX=ITEMS.length;
+const PALETTE=[['#FFD6E8','#6B1E45'],['#BDEBD0','#14503A'],['#FFE0B8','#6A3A00'],['#C9E8F5','#0F4A63'],['#E4D4FF','#3D2475'],['#F5E6A8','#574500'],['#FFC2B3','#6E2312'],['#D2E7B5','#334E12']];
+let customs=[], dialIds=null;
+const cleanLabel=v=>String(v||'').replace(/[<>&"]/g,'').replace(/'/g,'’').replace(/\s+/g,' ').trim().slice(0,24);
+function syncActs(data){
+  customs=(Array.isArray(data.acts)?data.acts:[]).filter(c=>c&&/^c_[a-z0-9]{4,20}$/.test(c.id)&&cleanLabel(c.label)&&PALETTE.some(p=>p[0]===c.bg))
+    .map(c=>({id:c.id,label:cleanLabel(c.label),bg:c.bg,fg:PALETTE.find(p=>p[0]===c.bg)[1],...(c.gone?{gone:true}:{})}));
+  dialIds=Array.isArray(data.dial)?data.dial.filter(x=>typeof x==='string'):null;
+  for(const k of Object.keys(byId))if(!ITEMS.some(x=>x.id===k))delete byId[k];
+  for(const c of customs)byId[c.id]={...c,custom:true};
+  $('#hType').innerHTML=liveItems().map(it=>`<option value="${it.id}">${it.label}</option>`).join('');
+}
+const liveItems=()=>[...ITEMS,...customs.filter(c=>!c.gone).map(c=>byId[c.id])];
+const dialList=()=>{const ids=(dialIds||ITEMS.map(x=>x.id)).filter((id,i,a)=>byId[id]&&!byId[id].gone&&a.indexOf(id)===i);return ids.slice(0,DIAL_MAX)};
+const dialItems=()=>dialList().map(id=>byId[id]);
 const START=7, SLOTS=96, KEY='agenda-bebe-v1';
 const $=s=>document.querySelector(s);
 const rowsEl=$('#rows'), dial=$('#dial'), scroller=$('#scroller');
@@ -557,15 +627,17 @@ function agendaToday(){const n=new Date();const d=new Date(n.getFullYear(),n.get
 let day=agendaToday();
 let focus=null, expanded=null, history=[], dragging=null;
 
-const list=()=>cache[dkey(day)]||[];
-const okEntry=e=>byId[e.type]&&(!e.sub||SUBS[e.sub])&&Number.isInteger(e.start)&&Number.isInteger(e.span)&&e.start>=0&&e.span>=1&&e.start+e.span<=SLOTS;
+// Entries of an activity this device doesn't know yet (custom one still loading) stay in the cache, out of sight.
+const known=e=>!!byId[e.type];
+const list=()=>(cache[dkey(day)]||[]).filter(known);
+const okEntry=e=>typeof e.type==='string'&&(!e.sub||SUBS[e.sub])&&Number.isInteger(e.start)&&Number.isInteger(e.span)&&e.start>=0&&e.span>=1&&e.start+e.span<=SLOTS;
 
 function listen(){
   if(unsub)unsub();
   if(!hid)return;
   const k=dkey(day);
   unsub=onSnapshot(query(collection(fs,'households',hid,'entries'),where('day','==',k)),{includeMetadataChanges:true},snap=>{
-    cache[k]=snap.docs.map(d=>({id:d.id,...d.data()})).filter(okEntry).map(({id,type,sub,start,span,note})=>({id,type,sub:sub||null,start,span,...(note?{note}:{})})).sort((a,b)=>a.start-b.start);
+    cache[k]=snap.docs.map(d=>({id:d.id,...d.data()})).filter(okEntry).map(({id,type,sub,start,span,note,tags})=>({id,type,sub:sub||null,start,span,...(note?{note}:{}),...(Array.isArray(tags)&&tags.length?{tags:tags.filter(t=>typeof t==='string').slice(0,12)}:{})})).sort((a,b)=>a.start-b.start);
     $('#sync').classList.toggle('off',snap.metadata.hasPendingWrites||snap.metadata.fromCache);
     $('#sync').title=snap.metadata.hasPendingWrites?'En attente de synchronisation':snap.metadata.fromCache?'Hors ligne':'Synchronisé';
     if(!dragging&&cv==='agenda')render();
@@ -575,15 +647,15 @@ function listen(){
 
 // Writes the difference between the current day list and `next`, in one batch.
 function commit(k,next){
-  const prev=cache[k]||[], b=writeBatch(fs), col=collection(fs,'households',hid,'entries');
+  const all=cache[k]||[], prev=all.filter(known), b=writeBatch(fs), col=collection(fs,'households',hid,'entries');
   const nid=new Set(next.map(e=>e.id));
   for(const e of prev)if(!nid.has(e.id))b.delete(doc(col,e.id));
   for(const e of next){
     const o=prev.find(x=>x.id===e.id);
-    if(!o||o.type!==e.type||o.sub!==e.sub||o.start!==e.start||o.span!==e.span||(o.note||'')!==(e.note||''))
-      b.set(doc(col,e.id),{day:k,type:e.type,sub:e.sub||null,start:e.start,span:e.span,...(e.note?{note:e.note}:{}),by:auth.currentUser.uid,updatedAt:serverTimestamp()});
+    if(!o||o.type!==e.type||o.sub!==e.sub||o.start!==e.start||o.span!==e.span||(o.note||'')!==(e.note||'')||(o.tags||[]).join('|')!==(e.tags||[]).join('|'))
+      b.set(doc(col,e.id),{day:k,type:e.type,sub:e.sub||null,start:e.start,span:e.span,...(e.note?{note:e.note}:{}),...(e.tags&&e.tags.length?{tags:e.tags}:{}),by:auth.currentUser.uid,updatedAt:serverTimestamp()});
   }
-  cache[k]=next.slice().sort((a,b)=>a.start-b.start);render();
+  cache[k]=[...next,...all.filter(e=>!known(e))].sort((a,b)=>a.start-b.start);render();
   b.commit().catch(err=>toast('Enregistrement impossible : '+err.code,false));
 }
 function nowIndex(){
@@ -627,17 +699,17 @@ function render(){
           const it=byId[e.type], sb=e.sub&&SUBS[e.sub];
           style=`--bgc:${sb?sb.bg:it.bg};--fgc:${sb?sb.fg:it.fg};`;
           const a=art(e.type,e.sub);
-          if(first)inner=(a?img(a):svg(ICON[e.type]))+(n>=2?`<span>${it.label}${e.span>=3&&n>=3?` <em>${dur(e.span)}</em>`:''}</span>`:'');
+          if(first)inner=(a?img(a):svg(ico(e.type)))+(n>=2?`<span>${it.label}${e.span>=3&&n>=3?` <em>${dur(e.span)}</em>`:''}</span>`:'');
         }
         const lbl=e.id==='draft'?`Créneau sélectionné ${tlabel(e.start)}`:`${byId[e.type].label}${e.sub?' '+SUBS[e.sub].label:''}, ${tlabel(e.start)} à ${tlabel(e.start+e.span)}`;
         if(fxOn()&&fx.id===e.id){cls+=' pop';style+=fxStyle()}
-        cells+=`<button class="${cls}" style="grid-column:span ${n};${style}" data-e="${e.id}" aria-label="${lbl}${e.note?', avec une note':''}">${inner}${first&&e.note?'<i class="pen" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4"/></svg></i>':''}${isF&&last?'<span class="grip" aria-hidden="true"></span>':''}</button>`;
+        cells+=`<button class="${cls}" style="grid-column:span ${n};${style}" data-e="${e.id}" aria-label="${lbl}${e.tags?', '+e.tags.join(', '):''}${e.note?', avec une note':''}">${inner}${first&&(e.note||e.tags)?'<i class="pen" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4"/></svg></i>':''}${isF&&last?'<span class="grip" aria-hidden="true"></span>':''}</button>`;
       }else if(ghost[i]){
         const g=ghost[i];
         if(i!==a&&ghost[i-1]===g)continue;
         let j=i;while(j<b&&ghost[j]===g)j++;
         const n=j-i, it=byId[g.type], A=art(g.type);
-        cells+=`<button class="seg ghost${ghost[i-1]===g?' cl':''}${j===b&&ghost[j]===g?' cr':''}" style="grid-column:span ${n};--bgc:${it.bg};--fgc:${it.fg}" data-gs="${i}" data-gn="${n}" data-gt="${g.type}" aria-label="Habituellement ${it.label} à ${tlabel(i)}">${ghost[i-1]===g?'':(A?img(A):svg(ICON[g.type]))+(n>=2?`<span>${it.label}</span>`:'')}</button>`;
+        cells+=`<button class="seg ghost${ghost[i-1]===g?' cl':''}${j===b&&ghost[j]===g?' cr':''}" style="grid-column:span ${n};--bgc:${it.bg};--fgc:${it.fg}" data-gs="${i}" data-gn="${n}" data-gt="${g.type}" aria-label="Habituellement ${it.label} à ${tlabel(i)}">${ghost[i-1]===g?'':(A?img(A):svg(ico(g.type)))+(n>=2?`<span>${it.label}</span>`:'')}</button>`;
       }else{
         const s=(i<cur?'':(i===cur?' n':' f'))+(fxOn()&&fx.from<=i&&i<fx.to?' clr':'');
         const st2=(i===cur?`--p:${((ni-cur)*100).toFixed(1)}%;`:'')+(s.includes('clr')?fxStyle():'');
@@ -660,9 +732,9 @@ function render(){
 function renderDial(){
   const sel=focus.id&&list().find(e=>e.id===focus.id);
   let h='';
-  for(const it of ITEMS){
+  for(const it of dialItems()){
     const on=expanded===it.id, isSel=sel?sel.type===it.id:focus.hint===it.id;
-    h+=`<div class="prow${on?' on':''}"><button class="pill${isSel&&!(sel&&sel.sub)?' sel':''}" data-p="${it.id}" role="menuitem" style="--bgc:${it.bg};--fgc:${it.fg}">${art(it.id)?img(it.id,'pa'):`<span class="ic">${svg(ICON[it.id])}</span>`}<span class="lb">${it.label}</span>${it.subs&&!on?`<span class="dots">${it.subs.map(s=>`<i style="--s:${SUBS[s].bg}"></i>`).join('')}</span>`:''}</button>${on?it.subs.map(s=>`<button class="sub${isSel&&sel&&sel.sub===s?' sel':''}" data-p="${it.id}" data-s="${s}" role="menuitem" style="--bgc:${SUBS[s].bg};--fgc:${SUBS[s].fg}">${ART.has(it.id+'-'+s)?img(it.id+'-'+s,'sa'):''}${SUBS[s].label}</button>`).join(''):''}</div>`;
+    h+=`<div class="prow${on?' on':''}"><button class="pill${isSel&&!(sel&&sel.sub)?' sel':''}" data-p="${it.id}" role="menuitem" style="--bgc:${it.bg};--fgc:${it.fg}">${art(it.id)?img(it.id,'pa'):`<span class="ic">${svg(ico(it.id))}</span>`}<span class="lb">${it.label}</span>${it.subs&&!on?`<span class="dots">${it.subs.map(s=>`<i style="--s:${SUBS[s].bg}"></i>`).join('')}</span>`:''}</button>${on?it.subs.map(s=>`<button class="sub${isSel&&sel&&sel.sub===s?' sel':''}" data-p="${it.id}" data-s="${s}" role="menuitem" style="--bgc:${SUBS[s].bg};--fgc:${SUBS[s].fg}">${ART.has(it.id+'-'+s)?img(it.id+'-'+s,'sa'):''}${SUBS[s].label}</button>`).join(''):''}</div>`;
   }
   if(sel)h+=`<div class="prow"><button class="pill rm" data-rm="1" role="menuitem"><span class="ic">${svg(ICON.trash)}</span>Retirer</button></div>`;
   dial.innerHTML=h;
@@ -714,7 +786,10 @@ function toast(msg,undo=true){
 function apply(type,sub=null){
   snapshot();
   const L=list().map(e=>({...e}));
-  if(focus.id){const e=L.find(x=>x.id===focus.id);if(e)Object.assign(e,{type,sub,span:focus.span})}
+  if(focus.id){const e=L.find(x=>x.id===focus.id);if(e){
+    // A new activity keeps only the status tags it also offers.
+    if(e.type!==type&&e.tags){const t=e.tags.filter(x=>tagsFor(type).includes(x));if(t.length)e.tags=t;else delete e.tags}
+    Object.assign(e,{type,sub,span:focus.span})}}
   else L.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),type,sub,start:focus.start,span:focus.span});
   const id=focus.id||L[L.length-1].id;
   fx={id,t:Date.now()};navigator.vibrate?.(10);
@@ -751,23 +826,31 @@ function openNote(id){
   const e=list().find(x=>x.id===id);if(!e)return;
   if(focus)close();
   noteId=id;
-  $('#noteTitle').textContent=e.note?'Modifier la note':'Ajouter une note';
+  const T=tagsFor(e.type), on=new Set(e.tags||[]), it=byId[e.type];
+  $('#noteTitle').textContent=e.note||e.tags?'Modifier la note':'Ajouter une note';
+  $('#noteTags').hidden=!T.length;
+  $('#noteTags').style.cssText=`--bgc:${it.fg};--fgc:${it.bg}`;
+  $('#noteTags').innerHTML=T.map(t=>`<button type="button" class="tag" aria-pressed="${on.has(t)}">${t}</button>`).join('');
   $('#noteWhen').textContent=`${byId[e.type].label}${e.sub?' · '+SUBS[e.sub].label:''}, ${tlabel(e.start)} à ${tlabel(e.start+e.span)}`;
-  $('#noteTxt').value=e.note||'';$('#noteDel').hidden=!e.note;
-  $('#noteSheet').hidden=false;setTimeout(()=>$('#noteTxt').focus(),280);
+  $('#noteTxt').value=e.note||'';$('#noteDel').hidden=!e.note&&!e.tags;
+  // With tags to pick, the keyboard waits for a tap in the text box instead of hiding them.
+  $('#noteSheet').hidden=false;if(!T.length)setTimeout(()=>$('#noteTxt').focus(),280);
 }
 function closeNote(){$('#noteSheet').hidden=true;noteId=null;document.activeElement?.blur?.()}
-function saveNote(text){
+function saveNote(text,tags){
   const L=list().map(e=>({...e})), e=L.find(x=>x.id===noteId);if(!e)return closeNote();
   const t=text.trim().slice(0,500);
-  if((e.note||'')===t)return closeNote();
+  if((e.note||'')===t&&(e.tags||[]).join('|')===tags.join('|'))return closeNote();
   snapshot();
   if(t)e.note=t;else delete e.note;
+  if(tags.length)e.tags=tags;else delete e.tags;
   fx={id:e.id,t:Date.now()};
   const k=dkey(day);closeNote();commit(k,L);
 }
-$('#noteForm').onsubmit=ev=>{ev.preventDefault();saveNote($('#noteTxt').value)};
-$('#noteDel').onclick=()=>saveNote('');
+const pickedTags=()=>[...$('#noteTags').querySelectorAll('.tag[aria-pressed=true]')].map(b=>b.textContent);
+$('#noteTags').onclick=ev=>{const b=ev.target.closest('.tag');if(!b)return;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');navigator.vibrate?.(8)};
+$('#noteForm').onsubmit=ev=>{ev.preventDefault();saveNote($('#noteTxt').value,pickedTags())};
+$('#noteDel').onclick=()=>saveNote('',[]);
 $('#noteCancel').onclick=closeNote;
 $('#noteSheet').addEventListener('pointerdown',ev=>{if(ev.target.id==='noteSheet')closeNote()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&noteId)closeNote()});
@@ -893,7 +976,7 @@ function showView(v){
   $('header').hidden=v!=='agenda';scroller.hidden=v!=='agenda';
   document.querySelectorAll('.menu button').forEach(b=>b.classList.toggle('act',VIEWS[b.dataset.v]===v));
   if(v==='agenda'){render();scrollToNow()}
-  if(v==='settings'){fillFamily();fillNotif();document.querySelectorAll('#settings .msg').forEach(m=>m.textContent='')}
+  if(v==='settings'){fillFamily();fillNotif();renderActs();document.querySelectorAll('#settings .msg').forEach(m=>m.textContent='')}
   if(v==='baby')renderBaby();
   if(v==='stats'){renderStats();repFile=null;$('#repBtn').textContent='Préparer le rapport';$('#repMsg').textContent=''}
   if(v==='chat'){renderChat(true);markRead()}
@@ -938,6 +1021,9 @@ function listenHome(){
   if(unsubHome)unsubHome();unsubHome=null;if(!hid)return;
   unsubHome=onSnapshot(doc(fs,'households',hid),d=>{
     baby=(d.exists()&&d.data().baby)||{};
+    syncActs(d.exists()?d.data():{});
+    if(cv==='settings')renderActs();
+    if(focus)renderDial();
     if(cv==='agenda'&&!dragging)render();
     if(cv==='baby')renderBaby(true);
   },()=>{});
@@ -959,7 +1045,7 @@ function ageStr(b){
   if(mo<24)return `${mo} mois`;
   return `${Math.floor(mo/12)} ans${mo%12?' et '+(mo%12)+' mois':''}`;
 }
-$('#hType').innerHTML=ITEMS.map(it=>`<option value="${it.id}">${it.label}</option>`).join('');
+$('#hType').innerHTML=liveItems().map(it=>`<option value="${it.id}">${it.label}</option>`).join('');
 function renderBaby(remote){
   const a=document.activeElement;
   // Don't overwrite a field the user is typing in when an update arrives.
@@ -972,7 +1058,7 @@ function renderBaby(remote){
   $('#bFeed').querySelectorAll('button').forEach(b=>b.setAttribute('aria-checked',b.dataset.f===baby.feed));
   const H=(baby.habits||[]).slice().sort((x,y)=>toIdx(x.from)-toIdx(y.from));
   $('#habs').innerHTML=H.length?H.map(h=>{const it=byId[h.type];if(!it)return '';const A=art(h.type);
-    return `<li>${A?img(A):svg(ICON[h.type])}<b>${it.label}</b><span>${esc(h.from)}${h.to?' – '+esc(h.to):''}</span><button class="x" data-del="${esc(h.id)}" aria-label="Supprimer l'habitude ${it.label}">${svg('M6 6l12 12M18 6 6 18')}</button></li>`}).join(''):'<p class="empty">Aucune habitude pour le moment.</p>';
+    return `<li>${A?img(A):svg(ico(h.type))}<b>${it.label}</b><span>${esc(h.from)}${h.to?' – '+esc(h.to):''}</span><button class="x" data-del="${esc(h.id)}" aria-label="Supprimer l'habitude ${it.label}">${svg('M6 6l12 12M18 6 6 18')}</button></li>`}).join(''):'<p class="empty">Aucune habitude pour le moment.</p>';
   if(!$('#wDate').value){const n=new Date();$('#wDate').value=dkey(n)}
   const W=(baby.weights||[]).slice().sort((x,y)=>x.d<y.d?-1:1);
   $('#wlist').innerHTML=W.slice().reverse().map(w=>`<li><span>${esc(w.d.split('-').reverse().join('/'))} · <b>${String(w.kg).replace('.',',')} kg</b></span><button class="x" data-wdel="${esc(w.d)}" aria-label="Supprimer la pesée du ${esc(w.d)}">${svg('M6 6l12 12M18 6 6 18')}</button></li>`).join('');
@@ -1020,6 +1106,60 @@ function drawWeight(W){
   <text class="lbl" x="${last[0]+8}" y="${last[1]+4}">${String(W[W.length-1].kg).replace('.',',')} kg</text>`;
 }
 const wro=new ResizeObserver(()=>{if(cv==='baby')drawWeight((baby.weights||[]).slice().sort((x,y)=>x.d<y.d?-1:1))});wro.observe($('#wsvg'));
+
+// ---------- Speed dial & custom activities (Settings, last card) ----------
+let newAct=null, aColor=0;
+function saveActs(patch){
+  syncActs({acts:customs,dial:dialIds,...patch});
+  updateDoc(doc(fs,'households',hid),patch).catch(err=>toast('Enregistrement impossible : '+err.code,false));
+  renderActs();if(cv==='agenda')render();
+}
+function actMsg(t,ok=true){const m=$('#mActs');m.textContent=t;m.className='msg '+(ok?'ok':'ko')}
+function actRow(it,btns){
+  const A=art(it.id);
+  return `<li data-a="${it.id}"${it.id===newAct?' class="new"':''}>${A?img(A):`<span class="ac" style="--bgc:${it.bg};--fgc:${it.fg}">${svg(ico(it.id))}</span>`}<b>${it.label}${it.custom?'<small>perso</small>':''}</b>${btns}</li>`;
+}
+function renderActs(){
+  const D=dialList(), full=D.length>=DIAL_MAX;
+  document.querySelectorAll('.dmax').forEach(e=>e.textContent=DIAL_MAX);
+  $('#dialCount').textContent=`${D.length} / ${DIAL_MAX}`;
+  $('#dialList').innerHTML=D.map((id,i)=>{const it=byId[id];return actRow(it,
+    `<button type="button" class="x" data-up="${id}" ${i?'':'disabled'} aria-label="Monter ${it.label}">${svg('M12 19V5M6 11l6-6 6 6')}</button>`+
+    `<button type="button" class="x" data-off="${id}" ${D.length>1?'':'disabled'} aria-label="Retirer ${it.label} du speed dial">${svg('M6 12h12')}</button>`)}).join('');
+  const off=liveItems().filter(it=>!D.includes(it.id));
+  $('#offList').innerHTML=off.length?off.map(it=>actRow(it,
+    (it.custom?`<button type="button" class="x" data-del="${it.id}" aria-label="Supprimer l'activité ${it.label}">${svg(ICON.trash)}</button>`:'')+
+    `<button type="button" class="x add" data-on="${it.id}" ${full?'disabled':''} aria-label="Ajouter ${it.label} au speed dial">${svg('M12 5v14M5 12h14')}</button>`)).join(''):'<p class="empty">Toutes les activités sont dans le speed dial.</p>';
+  $('#aColor').innerHTML=PALETTE.map((c,i)=>`<button type="button" role="radio" aria-checked="${i===aColor}" style="--bgc:${c[0]}" data-c="${i}" aria-label="Couleur ${i+1}"></button>`).join('');
+}
+$('#actsCard').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b||b.disabled)return;
+  const D=dialList();
+  if(b.dataset.c){aColor=+b.dataset.c;renderActs();return}
+  if(b.dataset.up){const i=D.indexOf(b.dataset.up);if(i>0){[D[i-1],D[i]]=[D[i],D[i-1]];saveActs({dial:D})}return}
+  if(b.dataset.off){if(D.length>1){saveActs({dial:D.filter(x=>x!==b.dataset.off)});actMsg(`« ${byId[b.dataset.off].label} » quitte le speed dial.`)}return}
+  if(b.dataset.on){
+    if(D.length>=DIAL_MAX)return actMsg('Le speed dial est plein : retires-en d’abord une activité.',false);
+    if(newAct===b.dataset.on)newAct=null;
+    saveActs({dial:[...D,b.dataset.on]});actMsg(`« ${byId[b.dataset.on].label} » rejoint le speed dial.`);return}
+  if(b.dataset.del){
+    // The activity disappears from the lists; slots already noted keep showing it in the agenda.
+    const it=byId[b.dataset.del];
+    saveActs({acts:customs.map(c=>c.id===it.id?{...c,gone:true}:c),dial:D.filter(x=>x!==it.id)});
+    actMsg(`L’activité « ${it.label} » est supprimée ; les créneaux déjà notés la conservent.`);
+  }
+});
+$('#fAct').onsubmit=ev=>{
+  ev.preventDefault();
+  const label=cleanLabel($('#aName').value);
+  if(!label)return actMsg('Donne un nom à l’activité.',false);
+  if(liveItems().some(it=>it.label.toLowerCase()===label.toLowerCase()))return actMsg(`« ${label} » existe déjà.`,false);
+  const c={id:'c_'+Date.now().toString(36),label,bg:PALETTE[aColor][0]}, D=dialList(), room=D.length<DIAL_MAX;
+  newAct=room?null:c.id;
+  saveActs({acts:[...customs.map(({id,label,bg,gone})=>({id,label,bg,...(gone?{gone:true}:{})})),c],...(room?{dial:[...D,c.id]}:{})});
+  $('#aName').value='';aColor=(aColor+1)%PALETTE.length;renderActs();
+  actMsg(room?`« ${label} » est créée et ajoutée au speed dial.`:`« ${label} » est créée. Le speed dial est plein : retires-en une activité pour l’y placer.`,room);
+};
 
 // ---------- Weekly stats ----------
 const SLEEP=['sieste','sommeil'], HARD=['difficile','agite','intense'], EASY=['facile','calme','leger'];
@@ -1092,6 +1232,7 @@ let repFile=null;
 const loadPdf=()=>window.jspdf?Promise.resolve(window.jspdf):new Promise((ok,ko)=>{const t=document.createElement('script');t.src='/vendor/jspdf.umd.min.js';t.onload=()=>ok(window.jspdf);t.onerror=()=>ko(new Error('jsPDF'));document.head.appendChild(t)});
 // Helvetica in PDF only knows Latin-1: normalise the spaces and punctuation the French locale produces.
 const pdfTxt=t=>String(t).replace(/[\u202F\u00A0\u2009]/g,' ').replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/\u2026/g,'...').replace(/[^\x00-\xFF\u20AC\u2013\u2014\u2022]/g,'');
+const rgbOf=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 async function buildReport(){
   const {jsPDF}=await loadPdf();
   const end=agendaToday(), N=14, days=[...Array(N)].map((_,i)=>new Date(end.getFullYear(),end.getMonth(),end.getDate()-N+1+i)), keys=days.map(dkey);
@@ -1103,7 +1244,7 @@ async function buildReport(){
   });
   const filled=per.filter(p=>p.n).length||1, avg=fn=>per.reduce((a,p)=>a+fn(p),0)/filled, dec=v=>v.toFixed(1).replace('.',',');
   const fd=(d,o)=>d.toLocaleDateString('fr-FR',o);
-  const notes=docs.filter(e=>e.note).sort((a,b)=>a.day<b.day?-1:a.day>b.day?1:a.start-b.start);
+  const notes=docs.filter(e=>e.note||(e.tags&&e.tags.length)).sort((a,b)=>a.day<b.day?-1:a.day>b.day?1:a.start-b.start);
 
   const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'landscape'});
   let W=297, M=12, CW=W-2*M;
@@ -1131,7 +1272,7 @@ async function buildReport(){
     // night background, 20h to 7h
     for(let c=0;c<24;c++){const hr=(START+c)%24;if(hr>=20||hr<7){pdf.setFillColor(243,240,250);pdf.rect(gx+c*cw,ry,cw,rh,'F')}}
     for(const e of E){
-      const col=PC[e.type]||[200,200,200], bad=HARD.includes(e.sub);
+      const col=PC[e.type]||rgbOf(byId[e.type].bg), bad=HARD.includes(e.sub);
       for(let i=e.start;i<Math.min(SLOTS,e.start+e.span);i++){
         const x=gx+Math.floor(i/4)*cw+(i%4)*cw/4;
         pdf.setFillColor(...col);pdf.rect(x,ry+0.6,cw/4+0.05,rh-1.2,'F');
@@ -1149,7 +1290,7 @@ async function buildReport(){
   let ly=gy+N*rh+7, lx=M;
   const leg=(draw,label)=>{const w=pdf.getTextWidth(pdfTxt(label))+9;if(lx+w>W-M){lx=M;ly+=5.5}draw(lx,ly);font(8,'normal',INK);T(label,lx+5.5,ly);lx+=w+3};
   font(8,'normal',INK);
-  for(const it of ITEMS)leg((x,yy)=>{pdf.setFillColor(...(PC[it.id]||[200,200,200]));pdf.rect(x,yy-3,4,4,'F')},it.label);
+  for(const it of [...ITEMS,...customs.map(c=>byId[c.id]).filter(it=>docs.some(e=>e.type===it.id))])leg((x,yy)=>{pdf.setFillColor(...(PC[it.id]||rgbOf(it.bg)));pdf.rect(x,yy-3,4,4,'F')},it.label);
   leg((x,yy)=>{pdf.setFillColor(200,30,50);pdf.rect(x,yy-0.8,4,1.4,'F')},'Difficile, agité ou intense');
   leg((x,yy)=>{pdf.setFillColor(255,255,255);pdf.setDrawColor(...INK);pdf.setLineWidth(.3);pdf.circle(x+2,yy-1,0.85,'FD')},'Note (détail en fin de rapport)');
   leg((x,yy)=>{pdf.setFillColor(243,240,250);pdf.setDrawColor(205,198,222);pdf.rect(x,yy-3,4,4,'FD')},'Nuit (20h-7h)');
@@ -1205,12 +1346,12 @@ async function buildReport(){
   per.forEach((p,i)=>row([fd(days[i],{weekday:'short',day:'numeric',month:'short'}).replace('.',''),p.nuit?hm(p.nuit):'–',p.sieste?hm(p.sieste):'–',p.wk?p.wk.n:'–',p.repas,p.lait,p.easy,p.hard].map(String),false,i%2===0));
 
   // Notes
-  h2(`Notes (${notes.length})`);
+  h2(`Notes et statuts (${notes.length})`);
   if(!notes.length){font(9,'normal',MUTED);T('Aucune note sur la période.',M,y);y+=6}
   for(const e of notes){
     const d=new Date(e.day+'T12:00'), it=byId[e.type], sb=e.sub&&SUBS[e.sub];
     const head=`${fd(d,{weekday:'short',day:'numeric',month:'short'}).replace('.','')} · ${tlabel(e.start)}–${tlabel(e.start+e.span)} · ${it.label}${sb?' ('+sb.label+')':''}`;
-    const lines=pdf.splitTextToSize(pdfTxt(e.note),CW-6);
+    const lines=pdf.splitTextToSize(pdfTxt([e.tags&&e.tags.length?'['+e.tags.join(', ')+']':'',e.note||''].filter(Boolean).join(' ')),CW-6);
     need(8+lines.length*4.6);
     font(8.5,'bold',ACC);T(head,M,y);y+=4.8;
     font(9.5,'normal',INK);pdf.text(lines,M+3,y);y+=lines.length*4.6+3;
