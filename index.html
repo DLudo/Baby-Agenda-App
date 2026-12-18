@@ -248,10 +248,8 @@ input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;min-he
 .tile b{display:block;font-size:24px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
 .tile span{display:block;margin-top:4px;color:var(--muted);font-size:13px;font-weight:600}
 .band{position:absolute;left:0;right:0;pointer-events:none;z-index:0;border-radius:6px}
-.band.age{border-top:1.5px dashed light-dark(rgba(139,108,246,.55),rgba(196,169,255,.5));border-bottom:1.5px dashed light-dark(rgba(139,108,246,.55),rgba(196,169,255,.5));background:light-dark(rgba(139,108,246,.06),rgba(196,169,255,.05))}
 .band.own{background:linear-gradient(90deg,light-dark(rgba(47,158,143,.10),rgba(80,200,180,.10)),light-dark(rgba(47,158,143,.20),rgba(80,200,180,.18)));border-radius:4px}
 .bar{z-index:1}
-.leg i.lg-age{background:none;border:1.5px dashed #8B6CF6;width:12px;height:8px}
 .leg i.lg-own{background:rgba(47,158,143,.35)}
 .band.own.tentative{background:light-dark(rgba(47,158,143,.06),rgba(80,200,180,.06));border:1.5px dashed light-dark(rgba(47,158,143,.55),rgba(80,200,180,.5))}
 .pline{position:absolute;left:0;right:0;height:0;border-top:2px dotted light-dark(rgba(139,108,246,.7),rgba(196,169,255,.65));pointer-events:none;z-index:0}
@@ -259,10 +257,6 @@ input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;min-he
 .evo-svg{display:block;width:100%;height:auto;overflow:visible;margin-top:8px}
 .evo-svg text{font:600 11px Figtree,system-ui,sans-serif;fill:var(--muted)}
 .card p.evo-txt{margin:0 0 6px;color:var(--ink);font-size:14px;line-height:1.45}
-.care{border-color:light-dark(rgba(217,97,142,.4),rgba(255,150,185,.32))}
-.care ul{margin:12px 0 0;padding-left:18px;font-size:14px;line-height:1.45}
-.care li+li{margin-top:6px}
-.care a{color:inherit;font-weight:700}
 .prof{margin:0;display:grid;gap:10px}
 .prof div{display:grid;grid-template-columns:118px 1fr;gap:10px;align-items:baseline;padding-bottom:10px;border-bottom:1px solid light-dark(rgba(31,26,46,.07),rgba(255,255,255,.07))}
 .prof div:last-child{border-bottom:0;padding-bottom:0}
@@ -1040,7 +1034,7 @@ async function renderStats(){
   const per=keys.map(k=>{
     const I=dayInfo(docs,k,today), E=I.E;
     const sum=t=>E.filter(e=>t.includes(e.type)).reduce((a,e)=>a+e.span*15,0);
-    return {k,sieste:sum(['sieste']),nuit:sum(['sommeil']),cry:sum(['pleurs']),pleurs:E.filter(e=>e.type==='pleurs').length,complete:I.complete,
+    return {k,sieste:sum(['sieste']),nuit:sum(['sommeil']),complete:I.complete,
       repas:E.filter(e=>e.type==='repas').length,lait:E.filter(e=>e.type==='lait').length,n:E.length};
   });
   const filled=per.filter(p=>p.n).length||1, avg=fn=>per.reduce((a,p)=>a+fn(p),0)/filled;
@@ -1058,18 +1052,11 @@ async function renderStats(){
   const sMax=Math.max(...per.map(p=>p.nuit+p.sieste),...lines,P.ok?P.hi:0)*(lines.length?1.06:1);
   // A day outside the corridor gets a neutral word in its tooltip, nothing more: about one day in five does.
   const odd=(p,v)=>P.ok&&p.complete&&(v<P.lo||v>P.hi);
-  // Crying in minutes: the age reference until 3 months (Wolke 2017), then baby's own corridor.
-  const cr=cryRef(P.aw), C=P.cry;
-  const cBand=cr?{lo:Math.max(0,cr.m-cr.s),hi:cr.m+cr.s,cls:'age'}:C&&C.ok?{lo:C.lo,hi:C.hi,cls:'own'+(C.solid?'':' tentative')}:null;
-  const cMax=Math.max(60,...per.map(p=>p.cry),cBand?cBand.hi:0);
-  // 3 h of crying or more on 3 days out of 7 before 5 months (Rome IV research threshold): a support card.
-  const longCry=per.filter(p=>p.cry>=180).length, care=longCry>=3&&(P.aw==null||P.aw<21.7);
   // Meals: every milk feed (breast or bottle) and every meal counts once, whatever its length.
   const milk=baby.feed==='sein'?['Tétées','tétée','tétées']:baby.feed==='biberon'?['Biberons','biberon','biberons']:['Tétées et biberons','prise de lait','prises de lait'];
   $('#stBody').innerHTML=!anyData?'<p class="empty">Aucune activité notée cette semaine : les graphiques apparaîtront au fil des saisies.</p>':`
-  <div class="tiles">
+  <div class="tiles" style="grid-template-columns:repeat(2,minmax(0,1fr))">
     <div class="tile"><b>${hm(avg(p=>p.sieste+p.nuit))}</b><span>de sommeil / jour</span></div>
-    <div class="tile"><b>${hm(avg(p=>p.cry))}</b><span>de pleurs / jour</span></div>
     <div class="tile"><b>${avg(p=>p.repas+p.lait).toFixed(1).replace('.',',')}</b><span>repas / jour, lait compris</span></div>
   </div>
   <div class="card"><h2>Sommeil</h2><p class="sub2">Siestes et sommeil, en heures par jour.</p>
@@ -1077,11 +1064,6 @@ async function renderStats(){
     ${chart('cS',per.map(p=>[p.nuit,p.sieste]),sMax,'#8B6CF6','#C4A9FF',hm,i=>{const p=per[i],v=p.nuit+p.sieste;return `${fd(i)} : ${hm(v)} (siestes ${hm(p.sieste)})${odd(p,v)?'\nHors de son couloir, comme 1 jour sur 5 environ':''}`})}</div>
   ${profileCard(P)}
   ${evoCard(P)}
-  ${care?careCard(longCry):''}
-  <div class="card"><h2>Pleurs</h2><p class="sub2">Durée notée par jour, au quart d'heure près.</p>
-    ${cBand?`<p class="leg">${cr?'<span><i class="lg-age"></i>Habituel à son âge</span>':'<span><i class="lg-own"></i>Son couloir</span>'}</p>`:''}
-    ${chart('cP',per.map(p=>[p.cry]),cMax,'#D9618E',null,hm,i=>`${fd(i)} : ${hm(per[i].cry)} de pleurs (${per[i].pleurs} épisode${per[i].pleurs>1?'s':''})`)}
-    ${cr?`<p class="fine">Repère d'âge : moyenne plus ou moins un écart type des pleurs et de l'agitation à cet âge (méta-analyse de Wolke et al., 2017). Les pleurs culminent vers 6 semaines, puis diminuent nettement vers 3 mois.</p>`:''}</div>
   <div class="card"><h2>Repas</h2><p class="sub2">Prises de lait, au sein ou au biberon, et repas notés, par jour.</p>
     <p class="leg"><span><i style="background:#4A8FD9"></i>${milk[0]}</span><span><i style="background:#EE9A5D"></i>Repas</span></p>
     ${chart('cR',per.map(p=>[p.lait,p.repas]),Math.max(...per.map(p=>p.lait+p.repas)),'#4A8FD9','#EE9A5D',v=>v,i=>{const p=per[i],n=p.lait+p.repas;return `${fd(i)} : ${n} prise${n>1?'s':''} (${p.lait} ${p.lait>1?milk[2]:milk[1]}, ${p.repas} repas)`})}</div>
@@ -1090,12 +1072,11 @@ async function renderStats(){
     <div class="tile"><b>${avg(p=>p.lait).toFixed(1).replace('.',',')}</b><span>prises de lait / jour</span></div>
   </div>
   <details class="tbl card" style="margin-top:14px"><summary>Voir les données</summary>
-    <table><thead><tr><th>Jour</th><th>Sommeil</th><th>Siestes</th><th>Pleurs</th><th>Lait</th><th>Repas</th></tr></thead><tbody>
-    ${per.map((p,i)=>`<tr><td>${wd(days[i])} ${days[i].getDate()}</td><td>${hm(p.nuit)}</td><td>${hm(p.sieste)}</td><td>${hm(p.cry)}</td><td>${p.lait}</td><td>${p.repas}</td></tr>`).join('')}
+    <table><thead><tr><th>Jour</th><th>Sommeil</th><th>Siestes</th><th>Lait</th><th>Repas</th></tr></thead><tbody>
+    ${per.map((p,i)=>`<tr><td>${wd(days[i])} ${days[i].getDate()}</td><td>${hm(p.nuit)}</td><td>${hm(p.sieste)}</td><td>${p.lait}</td><td>${p.repas}</td></tr>`).join('')}
     </tbody></table></details>`;
   if(!anyData)return;
   drawBands('#cS',P.ok?[{lo:P.lo,hi:P.hi,cls:'own'+(P.solid?'':' tentative')}]:[],lines,Math.max(sMax,1));
-  if(cBand)drawBands('#cP',[cBand],[],Math.max(cMax,1));
   mountEvolution(P);
 }
 // ---------- PDF report over the last 14 days (built on the phone, nothing on the server) ----------
@@ -1254,15 +1235,12 @@ const ageWeeks=b=>{if(!b)return null;const [y,m,d]=b.split('-').map(Number), w=(
 // Descriptive age references, not recommendations: [age in weeks, mean, SD].
 // Sleep per 24 h, in hours: Galland et al. 2012, meta-analysis of 34 studies in 18 countries (SD = spread of the normal limits / 3.92).
 const SLEEP_REF=[[4,14.6,2.73],[17,13.6,2.14],[30,12.9,2.09],[43,12.6,1.63],[78,12.6,1.33]];
-// Fuss and cry per 24 h, in minutes: Wolke et al. 2017, meta-analysis of 28 studies; used until 3 months.
-const CRY_REF=[[1.5,117.3,66.8],[3.5,118.2,69.3],[5.5,133.3,70.1],[11,68,46.2]];
 function refAt(R,w){
   if(w<=R[0][0])return {m:R[0][1],s:R[0][2]};
   for(let i=1;i<R.length;i++)if(w<=R[i][0]){const [a,ma,sa]=R[i-1],[b,mb,sb]=R[i],t=(w-a)/(b-a);return {m:ma+t*(mb-ma),s:sa+t*(sb-sa)}}
   const [,m,s]=R[R.length-1];return {m,s};
 }
 const sleepRef=w=>{if(w==null||w>104)return null;const r=refAt(SLEEP_REF,w);return {m:r.m*60,s:r.s*60}};
-const cryRef=w=>w==null||w>=13?null:refAt(CRY_REF,w);
 const ZP={3:-1.881,10:-1.2816,25:-0.6745,75:0.6745,90:1.2816,97:1.881};
 const pct=(r,p)=>r.m+ZP[p]*r.s;
 // Normal distribution function (Abramowitz and Stegun 7.1.26).
@@ -1305,7 +1283,7 @@ function sleepProfile(docs,keys){
     // Daytime wake windows only (from 5 am to 7 pm), so that night wakings do not count.
     for(let i=1;i<own.length;i++){const g0=own[i-1][1]-lo, g=(own[i][0]-own[i-1][1])*15;if(g0>=-8&&g0<48&&g>=15&&g<=6*60)wk.push(g)}
     const night=I.S.filter(e=>e.type==='sommeil'&&e.start>=(18-START)*4).sort((x,y)=>x.start-y.start)[0];
-    D.push({a:keys.length-1-j,total:I.total,naps:I.S.filter(e=>e.type==='sieste').length,cry:I.E.filter(e=>e.type==='pleurs').reduce((s,e)=>s+e.span*15,0),
+    D.push({a:keys.length-1-j,total:I.total,naps:I.S.filter(e=>e.type==='sieste').length,
       longest:starts.length?Math.max(...starts.map(s=>(s[1]-s[0])*15)):0,wk,bed:night?night.start*15:null});
   });
   const P={aw,ref,days:D.length,ok:false};
@@ -1317,7 +1295,6 @@ function sleepProfile(docs,keys){
   const wv=[],ww=[];D.forEach(d=>d.wk.forEach(g=>{wv.push(g);ww.push(wt(d))}));
   if(wv.length>=4){const m=wq(wv,ww,.5);P.wake=[m,Math.max(15,Math.min(wq(wv,ww,.25),m-15)),Math.max(wq(wv,ww,.75),m+15)]}
   const B=D.filter(d=>d.bed!=null).map(d=>d.bed);if(B.length>=4){const [bm,bsd]=meanSd(B);P.bed=[bm,Math.max(10,bsd)]}
-  P.cry=corridor(D.map(d=>d.cry),D.map(d=>d.a),hl,15,null);
   return P;
 }
 // Next sleep: end of today's last sleep plus the baby's usual wake windows (only while it is still ahead), never an age table.
@@ -1343,15 +1320,6 @@ function profileCard(P){
     :`<p class="sub2" style="margin:0">Encore ${left} jour${left>1?'s':''} complet${left>1?'s':''}, nuit comprise, pour établir ses repères personnels.${R?` En attendant, la plupart des bébés de son âge dorment entre ${hm(pct(R,10))} et ${hm(pct(R,90))} par 24 h.`:baby.birth?'':' Renseigne sa date de naissance dans la fiche Bébé pour afficher les repères de son âge.'}</p>`;
   return `<div class="card prof-card"><h2>Les repères de ${who}</h2><p class="sub2">Calculés sur ses 14 derniers jours : ${who} est sa propre référence.</p>${body}
     <p class="fine">Indications statistiques, pas un avis médical : en cas de doute, parlez-en à votre pédiatre.${R?' Les pointillés encadrent 94 % des bébés de son âge (méta-analyse de Galland et al., 2012) : un repère descriptif, pas une norme à atteindre.':''}${rec?` L'American Academy of Sleep Medicine recommande ${rec[0]} à ${rec[1]} h de sommeil par 24 h à cet âge.`:''}</p></div>`;
-}
-// Prolonged crying (3 h a day, 3 days out of 7, before 5 months): support and practical help, never a diagnosis.
-function careCard(n){
-  const who=esc(baby.first||'bébé');
-  return `<div class="card care"><h2>Pleurs prolongés cette semaine</h2><p class="sub2" style="margin:0">${who} a pleuré 3 h ou plus sur ${n} des 7 derniers jours. Les pleurs augmentent souvent jusque vers 6 semaines, puis diminuent nettement vers 3 à 4 mois. Ces journées épuisent : parlez-en à votre médecin ou à la PMI.</p>
-    <ul><li>Quand vous êtes à bout, couchez ${who} sur le dos dans son lit, sortez quelques minutes de la pièce et passez le relais si vous le pouvez.</li>
-    <li><b>Ne secouez jamais un bébé.</b></li>
-    <li>Allô Parents Bébé, écoute gratuite : <a href="tel:0800003456">0 800 00 34 56</a>.</li>
-    <li>Fièvre, vomissements, refus de manger ou comportement inhabituel : appelez le médecin, ou le <a href="tel:15">15</a>.</li></ul></div>`;
 }
 // ---------- Evolution: sleep along the lanes of the age, like a weight curve (screen only, never in the PDF) ----------
 let evoMem=null, evoIO=null;
