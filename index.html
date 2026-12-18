@@ -269,6 +269,9 @@ input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;min-he
 .bar i{display:block;border-radius:4px 4px 0 0;min-height:0}
 .bar i+i{border-radius:0}
 .bar i.c1{background:var(--c1)}.bar i.c2{background:var(--c2)}
+.bar i.c1{position:relative}
+.bar .wk{position:absolute;left:24%;right:24%;height:2px;margin-bottom:-1px;border-radius:1px;background:rgba(255,255,255,.88)}
+.leg i.lg-wk{background:linear-gradient(#8B6CF6 0 40%,#fff 40% 60%,#8B6CF6 60%)}
 .bar .v{position:absolute;left:50%;transform:translateX(-50%);font-size:12px;font-weight:700;white-space:nowrap;color:var(--ink)}
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:6px;text-align:center;font-size:12px;font-weight:600;color:var(--muted)}
 .days .t{color:var(--ink)}
@@ -1034,17 +1037,17 @@ async function renderStats(){
   const per=keys.map(k=>{
     const I=dayInfo(docs,k,today), E=I.E;
     const sum=t=>E.filter(e=>t.includes(e.type)).reduce((a,e)=>a+e.span*15,0);
-    return {k,sieste:sum(['sieste']),nuit:sum(['sommeil']),complete:I.complete,
+    return {k,sieste:sum(['sieste']),nuit:sum(['sommeil']),wk:nightWakes(E),complete:I.complete,
       repas:E.filter(e=>e.type==='repas').length,lait:E.filter(e=>e.type==='lait').length,n:E.length};
   });
   const filled=per.filter(p=>p.n).length||1, avg=fn=>per.reduce((a,p)=>a+fn(p),0)/filled;
   const wd=d=>d.toLocaleDateString('fr-FR',{weekday:'short'}).replace('.','');
   const dayRow=`<div class="days">${days.map((d,i)=>`<span class="${i===6?'t':''}">${wd(d)}<br>${d.getDate()}</span>`).join('')}</div>`;
-  const chart=(id,vals,max,c1,c2,label,tip)=>{
+  const chart=(id,vals,max,c1,c2,label,tip,marks)=>{
     const M=Math.max(max,1);
     return `<div class="chart" id="${id}" style="--c1:${c1};--c2:${c2||c1}"><div class="bars">${vals.map((v,i)=>{
       const tot=v[0]+(v[1]||0);
-      return `<div class="bar" data-tip="${esc(tip(i))}" tabindex="0" aria-label="${esc(tip(i))}">${i===6&&tot?`<span class="v" style="bottom:calc(${tot/M*100}% + 4px)">${label(tot)}</span>`:''}${v[1]?`<i class="c2" style="height:${v[1]/M*100}%"></i>`:''}<i class="c1" style="height:${v[0]/M*100}%"></i></div>`}).join('')}</div>${dayRow}</div>`};
+      return `<div class="bar" data-tip="${esc(tip(i))}" tabindex="0" aria-label="${esc(tip(i))}">${i===6&&tot?`<span class="v" style="bottom:calc(${tot/M*100}% + 4px)">${label(tot)}</span>`:''}${v[1]?`<i class="c2" style="height:${v[1]/M*100}%"></i>`:''}<i class="c1" style="height:${v[0]/M*100}%">${marks&&marks[i]&&v[0]?[...Array(marks[i])].map((_,j)=>`<b class="wk" style="bottom:${(j+1)/(marks[i]+1)*100}%"></b>`).join(''):''}</i></div>`}).join('')}</div>${dayRow}</div>`};
   const fd=i=>days[i].toLocaleDateString('fr-FR',{weekday:'long',day:'numeric'});
   const anyData=per.some(p=>p.n);
   // Sleep: baby's own corridor, and only the 3rd and 97th percentiles of the age as dotted bounds (descriptive, not a recommendation).
@@ -1052,16 +1055,20 @@ async function renderStats(){
   const sMax=Math.max(...per.map(p=>p.nuit+p.sieste),...lines,P.ok?P.hi:0)*(lines.length?1.06:1);
   // A day outside the corridor gets a neutral word in its tooltip, nothing more: about one day in five does.
   const odd=(p,v)=>P.ok&&p.complete&&(v<P.lo||v>P.hi);
+  // Night wakings: one small mark per waking inside the night part of each bar; the tile averages finished nights only.
+  const WK=per.filter(p=>p.complete&&p.wk!=null), wkAvg=WK.length?(WK.reduce((a,p)=>a+p.wk,0)/WK.length).toFixed(1).replace('.',','):'–';
+  const wkTxt=n=>`${n?n+' réveil'+(n>1?'s':''):'aucun réveil'} la nuit`;
   // Meals: every milk feed (breast or bottle) and every meal counts once, whatever its length.
   const milk=baby.feed==='sein'?['Tétées','tétée','tétées']:baby.feed==='biberon'?['Biberons','biberon','biberons']:['Tétées et biberons','prise de lait','prises de lait'];
   $('#stBody').innerHTML=!anyData?'<p class="empty">Aucune activité notée cette semaine : les graphiques apparaîtront au fil des saisies.</p>':`
-  <div class="tiles" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+  <div class="tiles">
     <div class="tile"><b>${hm(avg(p=>p.sieste+p.nuit))}</b><span>de sommeil / jour</span></div>
+    <div class="tile"><b>${wkAvg}</b><span>réveils / nuit</span></div>
     <div class="tile"><b>${avg(p=>p.repas+p.lait).toFixed(1).replace('.',',')}</b><span>repas / jour, lait compris</span></div>
   </div>
   <div class="card"><h2>Sommeil</h2><p class="sub2">Siestes et sommeil, en heures par jour.</p>
-    <p class="leg"><span><i style="background:#8B6CF6"></i>Sommeil</span><span><i style="background:#C4A9FF"></i>Siestes</span>${P.ok?`<span><i class="lg-own"></i>Son couloir</span>`:''}${lines.length?`<span><i class="lg-p"></i>Bornes de son âge</span>`:''}</p>
-    ${chart('cS',per.map(p=>[p.nuit,p.sieste]),sMax,'#8B6CF6','#C4A9FF',hm,i=>{const p=per[i],v=p.nuit+p.sieste;return `${fd(i)} : ${hm(v)} (siestes ${hm(p.sieste)})${odd(p,v)?'\nHors de son couloir, comme 1 jour sur 5 environ':''}`})}</div>
+    <p class="leg"><span><i style="background:#8B6CF6"></i>Sommeil</span><span><i style="background:#C4A9FF"></i>Siestes</span>${per.some(p=>p.wk)?'<span><i class="lg-wk"></i>Réveils nocturnes</span>':''}${P.ok?`<span><i class="lg-own"></i>Son couloir</span>`:''}${lines.length?`<span><i class="lg-p"></i>Bornes de son âge</span>`:''}</p>
+    ${chart('cS',per.map(p=>[p.nuit,p.sieste]),sMax,'#8B6CF6','#C4A9FF',hm,i=>{const p=per[i],v=p.nuit+p.sieste;return `${fd(i)} : ${hm(v)} (siestes ${hm(p.sieste)})${p.wk!=null?'\n'+wkTxt(p.wk):''}${odd(p,v)?'\nHors de son couloir, comme 1 jour sur 5 environ':''}`},per.map(p=>p.wk))}</div>
   ${profileCard(P)}
   ${evoCard(P)}
   <div class="card"><h2>Repas</h2><p class="sub2">Prises de lait, au sein ou au biberon, et repas notés, par jour.</p>
@@ -1072,8 +1079,8 @@ async function renderStats(){
     <div class="tile"><b>${avg(p=>p.lait).toFixed(1).replace('.',',')}</b><span>prises de lait / jour</span></div>
   </div>
   <details class="tbl card" style="margin-top:14px"><summary>Voir les données</summary>
-    <table><thead><tr><th>Jour</th><th>Sommeil</th><th>Siestes</th><th>Lait</th><th>Repas</th></tr></thead><tbody>
-    ${per.map((p,i)=>`<tr><td>${wd(days[i])} ${days[i].getDate()}</td><td>${hm(p.nuit)}</td><td>${hm(p.sieste)}</td><td>${p.lait}</td><td>${p.repas}</td></tr>`).join('')}
+    <table><thead><tr><th>Jour</th><th>Sommeil</th><th>Siestes</th><th>Réveils</th><th>Lait</th><th>Repas</th></tr></thead><tbody>
+    ${per.map((p,i)=>`<tr><td>${wd(days[i])} ${days[i].getDate()}</td><td>${hm(p.nuit)}</td><td>${hm(p.sieste)}</td><td>${p.wk==null?'–':p.wk}</td><td>${p.lait}</td><td>${p.repas}</td></tr>`).join('')}
     </tbody></table></details>`;
   if(!anyData)return;
   drawBands('#cS',P.ok?[{lo:P.lo,hi:P.hi,cls:'own'+(P.solid?'':' tentative')}]:[],lines,Math.max(sMax,1));
@@ -1259,6 +1266,20 @@ const clock=min=>{const m=Math.round(START*60+min)%1440;return `${Math.floor(m/6
 function dayInfo(docs,k,today){
   const E=docs.filter(e=>e.day===k&&byId[e.type]), S=E.filter(e=>SLEEP.includes(e.type)), total=S.reduce((a,e)=>a+e.span*15,0);
   return {E,S,total,complete:k!==today&&(S.some(e=>e.type==='sommeil')||total>=480)};
+}
+// Night wakings of one agenda day: every break in the night's sleep (from 6 pm), and every milk feed or crying
+// logged inside the night, since parents often note those without cutting the sleep. Overlapping or touching
+// events count once. null when no night sleep is logged.
+function nightWakes(E){
+  const S=E.filter(e=>e.type==='sommeil'&&e.start>=(18-START)*4).map(e=>[e.start,e.start+e.span]).sort((x,y)=>x[0]-y[0]);
+  if(!S.length)return null;
+  const seg=[];for(const s of S){const l=seg[seg.length-1];if(l&&s[0]<=l[1])l[1]=Math.max(l[1],s[1]);else seg.push(s.slice())}
+  const a=seg[0][0], b=seg[seg.length-1][1], W=[];
+  for(let i=1;i<seg.length;i++)W.push([seg[i-1][1],seg[i][0]]);
+  E.forEach(e=>{if((e.type==='lait'||e.type==='pleurs')&&e.start>a&&e.start<b)W.push([e.start,e.start+e.span])});
+  W.sort((x,y)=>x[0]-y[0]);let n=0,end=-1;
+  for(const w of W){if(w[0]>end)n++;end=Math.max(end,w[1])}
+  return n;
 }
 // Baby's own level and corridor over a series of days: a weighted median (recent days count more), drawn a little toward
 // the age reference while days are few, and the weighted 10th to 90th percentiles, never closer than ±floor to the level.
