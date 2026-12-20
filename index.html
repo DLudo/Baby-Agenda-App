@@ -70,7 +70,7 @@ header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;
 
 .scroller{position:relative;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px 14px 130px;scroll-behavior:smooth}
 #rows{position:relative;display:grid;gap:8px}
-/* Evening, night and dawn painted along the list itself: 17h ≈ 42%, 21h ≈ 58%, 5h ≈ 92% when the day starts at 7h; --dsh shifts them for another start. */
+/* Evening, night and dawn painted along the list itself: 17h ≈ 42%, 21h ≈ 58%, 5h ≈ 92% for a day starting at 7h; --dsh shifts them for another start. */
 #rows::before{content:"";position:absolute;z-index:-1;left:-14px;right:-14px;top:-30px;bottom:-130px;pointer-events:none;background:linear-gradient(180deg,
  transparent 0%,transparent calc(36% + var(--dsh,0%)),
  light-dark(rgba(252,214,200,.55),rgba(255,140,120,.10)) calc(45% + var(--dsh,0%)),
@@ -452,7 +452,7 @@ details.diag pre{white-space:pre-wrap;word-break:break-all;font-size:11px;max-he
     </div>
     <div class="card" id="dayCard">
       <h2>Début de journée</h2>
-      <p>Chaque page de l'agenda commence à cette heure et s'achève juste avant, le lendemain. Le réglage vaut pour tout le foyer : l'historique est reclassé, chaque activité garde son heure et les statistiques suivent.</p>
+      <p>Chaque page de l'agenda commence à cette heure et s'achève juste avant, le lendemain. Le réglage vaut pour tout le foyer et s'applique à partir du lendemain : les journées passées et leurs graphiques restent découpés comme avant.</p>
       <select id="dStart" aria-label="Heure de début de journée"></select>
       <p class="msg" id="mStart"></p>
     </div>
@@ -529,7 +529,7 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,inMemoryPersistence,onIdTokenChanged,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut,updateProfile,updatePassword,verifyBeforeUpdateEmail,reauthenticateWithCredential,EmailAuthProvider,deleteUser} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,memoryLocalCache,doc,getDoc,getDocs,getDocsFromServer,setDoc,addDoc,updateDoc,collection,query,where,orderBy,limitToLast,onSnapshot,writeBatch,arrayUnion,arrayRemove,deleteField,deleteDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,memoryLocalCache,doc,getDoc,getDocs,setDoc,addDoc,updateDoc,collection,query,where,orderBy,limitToLast,onSnapshot,writeBatch,arrayUnion,arrayRemove,deleteField,deleteDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
 const fb=initializeApp({
   apiKey:'AIzaSyCOh_qyb7P1dwasVf5YLj50tDScmT6X_XI',
@@ -614,14 +614,18 @@ function syncActs(data){
 const liveItems=()=>[...ITEMS,...customs.filter(c=>!c.gone).map(c=>byId[c.id])];
 const dialList=()=>{const ids=(dialIds||ITEMS.map(x=>x.id)).filter((id,i,a)=>byId[id]&&!byId[id].gone&&a.indexOf(id)===i);return ids.slice(0,DIAL_MAX)};
 const dialItems=()=>dialList().map(id=>byId[id]);
-let START=7; const DAY_STARTS=[4,5,6,7,8,9,10,11];
+// Day start: the household keeps a history `dayStarts` [{from:'YYYY-MM-DD',h}]. Each agenda day is cut with the hour in force
+// on that day, and its entries' slots count from that hour, so a change applies from the next day on and never touches past days.
+const DAY_STARTS=[4,5,6,7,8,9,10,11], DEFAULT_START=6;
+let STARTS=null, START=7;
+const startOf=k=>{let h=7;for(const x of STARTS||[])if(x.from<=k)h=x.h;return h};
 const SLOTS=96, KEY='agenda-bebe-v1';
 const $=s=>document.querySelector(s);
 const rowsEl=$('#rows'), dial=$('#dial'), scroller=$('#scroller');
 const svg=(d,cls='i')=>`<svg class="${cls}" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 const pad=n=>String(n).padStart(2,'0');
 const dkey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const tlabel=i=>{const m=START*60+i*15;return `${pad(Math.floor(m/60)%24)}:${pad(m%60)}`};
+const tlabel=(i,s=START)=>{const m=s*60+i*15;return `${pad(Math.floor(m/60)%24)}:${pad(m%60)}`};
 const dur=n=>{const m=n*15,h=Math.floor(m/60);return h?(m%60?`${h}h${pad(m%60)}`:`${h}h`):`${m} min`};
 
 // Entries of the visible day, kept in sync with Firestore (households/{hid}/entries).
@@ -629,9 +633,10 @@ const cache={};
 let hid=null, unsub=null;
 const esc=v=>String(v).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 
-// Agenda day starts at START (household setting `dayStart`, 7:00 by default): before that, we are still on the previous day's sheet.
-function agendaToday(){const n=new Date();const d=new Date(n.getFullYear(),n.getMonth(),n.getDate());if(n.getHours()<START)d.setDate(d.getDate()-1);return d}
+// Before the day start in force today, we are still on the previous day's sheet.
+function agendaToday(){const n=new Date();const d=new Date(n.getFullYear(),n.getMonth(),n.getDate());if(n.getHours()<startOf(dkey(d)))d.setDate(d.getDate()-1);return d}
 let day=agendaToday();
+const syncStart=()=>{START=startOf(dkey(day));document.documentElement.style.setProperty('--dsh',((7-START)/24*100).toFixed(3)+'%')};
 let focus=null, expanded=null, history=[], dragging=null;
 
 // Entries of an activity this device doesn't know yet (custom one still loading) stay in the cache, out of sight.
@@ -684,6 +689,7 @@ function view(){
 }
 
 function render(){
+  syncStart();
   const ni=nowIndex(), cur=Math.floor(ni), v=view(), cover=new Array(SLOTS).fill(null);
   for(const e of v)for(let i=e.start;i<e.start+e.span&&i<SLOTS;i++)cover[i]=e;
   // Usual habits, shown faintly on free future slots only.
@@ -983,7 +989,7 @@ function showView(v){
   $('header').hidden=v!=='agenda';scroller.hidden=v!=='agenda';
   document.querySelectorAll('.menu button').forEach(b=>b.classList.toggle('act',VIEWS[b.dataset.v]===v));
   if(v==='agenda'){render();scrollToNow()}
-  if(v==='settings'){fillFamily();fillNotif();renderActs();document.querySelectorAll('#settings .msg').forEach(m=>m.textContent='')}
+  if(v==='settings'){fillFamily();fillNotif();renderActs();document.querySelectorAll('#settings .msg').forEach(m=>m.textContent='');startMsg()}
   if(v==='baby')renderBaby();
   if(v==='stats'){renderStats();repFile=null;$('#repBtn').textContent='Préparer le rapport';$('#repMsg').textContent=''}
   if(v==='chat'){renderChat(true);markRead()}
@@ -1028,7 +1034,7 @@ function listenHome(){
   if(unsubHome)unsubHome();unsubHome=null;if(!hid)return;
   unsubHome=onSnapshot(doc(fs,'households',hid),d=>{
     baby=(d.exists()&&d.data().baby)||{};
-    applyStart(d.exists()?d.data().dayStart:7);
+    if(d.exists())syncStarts(d.data().dayStarts);
     syncActs(d.exists()?d.data():{});
     if(cv==='settings')renderActs();
     if(focus)renderDial();
@@ -1036,85 +1042,35 @@ function listenHome(){
     if(cv==='baby')renderBaby(true);
   },()=>{});
 }
-// ---------- Day start (household field `dayStart`) ----------
-// Entries keep their slot relative to the day start, so changing it rewrites the whole history in the new frame.
-let moving=false;
+// ---------- Day start (household field `dayStarts`) ----------
 $('#dStart').innerHTML=DAY_STARTS.map(h=>`<option value="${h}">De ${h}h à ${(h+23)%24}h45 le lendemain</option>`).join('');
-$('#dStart').value=START;
-function applyStart(v){
-  const s=DAY_STARTS.includes(v)?v:7;
-  if(!moving)$('#dStart').value=s;
-  if(s===START)return;
+const nextDay=()=>{const t=agendaToday();return dkey(new Date(t.getFullYear(),t.getMonth(),t.getDate()+1))};
+const fdk=k=>k.split('-').reverse().slice(0,2).join('/');
+function startMsg(){
+  const t=dkey(agendaToday()), n=nextDay(), cur=startOf(t), nx=startOf(n), m=$('#mStart');
+  $('#dStart').value=nx;
+  m.className='msg';m.textContent=nx===cur?'':`Aujourd'hui, la journée a commencé à ${cur}h ; à partir du ${fdk(n)}, elle commencera à ${nx}h.`;
+}
+function syncStarts(v){
   const wasToday=dkey(day)===dkey(agendaToday());
-  START=s;evoMem=null;
-  document.documentElement.style.setProperty('--dsh',((7-START)/24*100).toFixed(3)+'%');
-  // Other days in the cache hold slots of the old frame.
-  for(const k in cache)if(k!==dkey(day))delete cache[k];
-  if(wasToday){const t=agendaToday();if(dkey(t)!==dkey(day)){day=t;listen()}}
-  if(cv==='stats')renderStats();
+  const ok=Array.isArray(v)?v.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.from)&&DAY_STARTS.includes(x.h)).sort((a,b)=>a.from<b.from?-1:1):[];
+  if(!ok.length){
+    // Household from before this setting: its days so far were cut at 7h; the default hour applies from tomorrow.
+    const init=[{from:'0000-00-00',h:7},{from:nextDay(),h:DEFAULT_START}];
+    STARTS=init;updateDoc(doc(fs,'households',hid),{dayStarts:init}).catch(()=>{});
+  }else STARTS=ok;
+  // The sheet on screen follows "today" if it showed today under the previous hours.
+  if(wasToday&&dkey(day)!==dkey(agendaToday())){if(focus)close();day=agendaToday();listen()}
+  if(cv==='settings')startMsg();
 }
-const dayNo=k=>{const [y,m,d]=k.split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5)};
-const noDay=n=>{const d=new Date(n*864e5);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`};
-const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-// Pure: from the entries of the old frame (day start `from`), the entries of the new one (`to`).
-// Pieces that the old boundary had cut are joined back first, then whatever crosses the new boundary is cut there.
-function reframe(old,from,to){
-  const D=(to-from)*4;
-  const iv=old.map(e=>{const o=dayNo(e.day)*SLOTS+e.start;return {...e,sub:e.sub||null,a:o,b:o+e.span}}).sort((x,y)=>x.a-y.a||x.b-y.b);
-  const at=new Map();for(const e of iv)if(e.a%SLOTS===0)(at.get(e.a)||at.set(e.a,[]).get(e.a)).push(e);
-  const gone=new Set();
-  for(const e of iv){
-    if(gone.has(e.id))continue;
-    for(;;){
-      if(e.b%SLOTS)break;
-      const n=(at.get(e.b)||[]).find(x=>!gone.has(x.id)&&x.id!==e.id&&x.type===e.type&&x.sub===e.sub&&!(x.note&&e.note));
-      if(!n)break;
-      gone.add(n.id);e.b=n.b;if(n.note)e.note=n.note;
-      if(n.tags)e.tags=[...new Set([...(e.tags||[]),...n.tags])].slice(0,12);
-    }
-  }
-  const out=[];
-  for(const e of iv){
-    if(gone.has(e.id))continue;
-    let a=e.a-D, first=true;const b=e.b-D;
-    while(a<b){
-      const dn=Math.floor(a/SLOTS), end=Math.min(b,(dn+1)*SLOTS);
-      out.push({id:first?e.id:newId(),day:noDay(dn),type:e.type,sub:e.sub,start:a-dn*SLOTS,span:end-a,...(first&&e.note?{note:e.note}:{}),...(first&&e.tags&&e.tags.length?{tags:e.tags}:{})});
-      a=end;first=false;
-    }
-  }
-  return {out,gone};
-}
-async function moveDayStart(to){
-  const from=START;if(to===from||moving)return;
-  const msg=(t,ok=true)=>{const m=$('#mStart');m.textContent=t;m.className='msg '+(ok?'ok':'ko')};
-  moving=true;$('#dStart').disabled=true;msg('Reclassement de l\'historique…');
-  try{
-    const col=collection(fs,'households',hid,'entries');
-    const docs=(await getDocsFromServer(col)).docs.map(d=>({id:d.id,...d.data()})).filter(e=>/^\d{4}-\d{2}-\d{2}$/.test(e.day||'')&&okEntry(e));
-    const prev=new Map(docs.map(e=>[e.id,e])), {out,gone}=reframe(docs,from,to), ops=[];
-    for(const id of gone)ops.push(b=>b.delete(doc(col,id)));
-    for(const e of out){
-      const o=prev.get(e.id);
-      if(o&&o.day===e.day&&o.start===e.start&&o.span===e.span&&(o.note||'')===(e.note||'')&&(o.tags||[]).join('|')===(e.tags||[]).join('|'))continue;
-      const {id,...data}=e;
-      ops.push(b=>b.set(doc(col,id),{...data,by:auth.currentUser.uid,updatedAt:serverTimestamp()}));
-    }
-    if(focus)close();
-    // Firestore batches hold 500 writes; the setting itself goes with the last one.
-    for(let i=0;i<ops.length||i===0;i+=450){
-      const b=writeBatch(fs);ops.slice(i,i+450).forEach(f=>f(b));
-      if(i+450>=ops.length)b.update(doc(fs,'households',hid),{dayStart:to});
-      await b.commit();
-    }
-    applyStart(to);if(cv==='agenda')render();
-    msg(`La journée commence désormais à ${to}h.`);
-  }catch(err){
-    msg('Changement impossible : '+(err.code==='unavailable'?'connexion nécessaire':err.code||err.message),false);
-    $('#dStart').value=START;
-  }finally{moving=false;$('#dStart').disabled=false}
-}
-$('#dStart').onchange=()=>moveDayStart(+$('#dStart').value);
+$('#dStart').onchange=()=>{
+  const h=+$('#dStart').value, n=nextDay();
+  const next=(STARTS||[]).filter(x=>x.from<n);
+  if(!next.length||next[next.length-1].h!==h)next.push({from:n,h});
+  STARTS=next;startMsg();
+  updateDoc(doc(fs,'households',hid),{dayStarts:next}).then(()=>{const m=$('#mStart');m.className='msg ok';m.textContent=`C'est noté : à partir du ${fdk(n)}, la journée commence à ${h}h.`})
+    .catch(err=>toast('Enregistrement impossible : '+err.code,false));
+};
 let savedT;
 function saveBaby(patch){
   baby={...baby,...patch};
@@ -1264,7 +1220,7 @@ async function renderStats(){
   const per=keys.map(k=>{
     const I=dayInfo(docs,k,today), E=I.E;
     const sum=t=>E.filter(e=>t.includes(e.type)).reduce((a,e)=>a+e.span*15,0);
-    return {k,sieste:sum(['sieste']),nuit:sum(['sommeil']),wk:nightWakes(E),complete:I.complete,
+    return {k,sieste:sum(['sieste']),nuit:sum(['sommeil']),wk:nightWakes(E,startOf(k)),complete:I.complete,
       repas:E.filter(e=>e.type==='repas').length,lait:E.filter(e=>e.type==='lait').length,n:E.length};
   });
   const filled=per.filter(p=>p.n).length||1, avg=fn=>per.reduce((a,p)=>a+fn(p),0)/filled;
@@ -1284,7 +1240,7 @@ async function renderStats(){
   const odd=(p,v)=>P.ok&&p.complete&&(v<P.lo||v>P.hi);
   // Night wakings: one small mark per waking inside the night part of each bar; the tile averages finished nights only.
   const WK=per.filter(p=>p.complete&&p.wk), wkAvg=WK.length?(WK.reduce((a,p)=>a+p.wk.n,0)/WK.length).toFixed(1).replace('.',','):'–';
-  const wkTxt=w=>w.n?`${w.n} réveil${w.n>1?'s':''} la nuit : ${w.t.map(t=>clock(t*15)).join(', ')}`:'aucun réveil la nuit', anyWk=per.some(p=>p.wk&&p.wk.n);
+  const wkTxt=w=>w.n?`${w.n} réveil${w.n>1?'s':''} la nuit : ${w.t.map(t=>clock(t*15,w.s)).join(', ')}`:'aucun réveil la nuit', anyWk=per.some(p=>p.wk&&p.wk.n);
   // Meals: every milk feed (breast or bottle) and every meal counts once, whatever its length.
   const milk=baby.feed==='sein'?['Tétées','tétée','tétées']:baby.feed==='biberon'?['Biberons','biberon','biberons']:['Tétées et biberons','prise de lait','prises de lait'];
   $('#stBody').innerHTML=!anyData?'<p class="empty">Aucune activité notée cette semaine : les graphiques apparaîtront au fil des saisies.</p>':`
@@ -1326,7 +1282,7 @@ async function buildReport(){
   const docs=(await getDocs(query(collection(fs,'households',hid,'entries'),where('day','in',keys)))).docs.map(d=>d.data()).filter(e=>byId[e.type]);
   const per=keys.map(k=>{
     const E=docs.filter(e=>e.day===k), sum=t=>E.filter(e=>e.type===t).reduce((a,e)=>a+e.span*15,0);
-    return {k,nuit:sum('sommeil'),sieste:sum('sieste'),wk:nightWakes(E),repas:E.filter(e=>e.type==='repas').length,
+    return {k,nuit:sum('sommeil'),sieste:sum('sieste'),wk:nightWakes(E,startOf(k)),repas:E.filter(e=>e.type==='repas').length,
       lait:E.filter(e=>e.type==='lait').length,easy:E.filter(e=>EASY.includes(e.sub)).length,hard:E.filter(e=>HARD.includes(e.sub)).length,n:E.length};
   });
   const filled=per.filter(p=>p.n).length||1, avg=fn=>per.reduce((a,p)=>a+fn(p),0)/filled, dec=v=>v.toFixed(1).replace('.',',');
@@ -1349,23 +1305,23 @@ async function buildReport(){
   font(9.5,'normal',[255,255,255]);T(`Du ${fd(days[0],{day:'numeric',month:'long'})} au ${fd(days[N-1],{day:'numeric',month:'long',year:'numeric'})}${baby.birth?' · '+ageStr(baby.birth):''}`,M,15.5);
   font(8,'normal',[240,234,255]);T(`Généré le ${fd(new Date(),{day:'numeric',month:'long',year:'numeric'})}`,W-M,15.5,{align:'right'});
   const PC={sommeil:[75,63,168],sieste:[154,134,242],somnolence:[150,214,190],coucher:[58,125,107],lever:[242,193,78],repas:[245,158,91],lait:[90,169,230],pleurs:[224,80,122]};
-  const LW=24, cw=(CW-LW)/24, rh=Math.min(cw,9.6), gx=M+LW, gy=31;
+  const LW=24, cw=(CW-LW)/24, rh=Math.min(cw,9.6), gx=M+LW, gy=31, H0=startOf(keys[N-1]);
   // hour header
-  for(let c=0;c<24;c++){const hr=(START+c)%24;font(7,'bold',MUTED);T(`${hr}h`,gx+c*cw+1,gy-2)}
+  for(let c=0;c<24;c++){const hr=(H0+c)%24;font(7,'bold',MUTED);T(`${hr}h`,gx+c*cw+1,gy-2)}
   for(let d=0;d<N;d++){
-    const ry=gy+d*rh, E=docs.filter(e=>e.day===keys[d]);
+    const ry=gy+d*rh, E=docs.filter(e=>e.day===keys[d]), sh=(startOf(keys[d])-H0)*4;
     font(7.5,'bold',INK);T(fd(days[d],{weekday:'short'}).replace('.',''),M,ry+rh/2-0.4);
     font(7,'normal',MUTED);T(fd(days[d],{day:'numeric',month:'short'}).replace('.',''),M,ry+rh/2+3);
     // night background, 20h to 7h
-    for(let c=0;c<24;c++){const hr=(START+c)%24;if(hr>=20||hr<7){pdf.setFillColor(243,240,250);pdf.rect(gx+c*cw,ry,cw,rh,'F')}}
+    for(let c=0;c<24;c++){const hr=(H0+c)%24;if(hr>=20||hr<7){pdf.setFillColor(243,240,250);pdf.rect(gx+c*cw,ry,cw,rh,'F')}}
     for(const e of E){
       const col=PC[e.type]||rgbOf(byId[e.type].bg), bad=HARD.includes(e.sub);
-      for(let i=e.start;i<Math.min(SLOTS,e.start+e.span);i++){
+      for(let i=Math.max(0,e.start+sh);i<Math.min(SLOTS,e.start+e.span+sh);i++){
         const x=gx+Math.floor(i/4)*cw+(i%4)*cw/4;
         pdf.setFillColor(...col);pdf.rect(x,ry+0.6,cw/4+0.05,rh-1.2,'F');
         if(bad){pdf.setFillColor(200,30,50);pdf.rect(x,ry+rh-2.2,cw/4+0.05,1.4,'F')}
       }
-      if(e.note){const x=gx+Math.floor(e.start/4)*cw+(e.start%4)*cw/4;pdf.setFillColor(255,255,255);pdf.setDrawColor(...INK);pdf.setLineWidth(.3);pdf.circle(x+1.4,ry+2,0.85,'FD')}
+      if(e.note&&e.start+sh>=0&&e.start+sh<SLOTS){const i0=e.start+sh, x=gx+Math.floor(i0/4)*cw+(i0%4)*cw/4;pdf.setFillColor(255,255,255);pdf.setDrawColor(...INK);pdf.setLineWidth(.3);pdf.circle(x+1.4,ry+2,0.85,'FD')}
     }
     // grid: hour squares, light quarter ticks
     pdf.setDrawColor(205,198,222);pdf.setLineWidth(.25);
@@ -1381,7 +1337,7 @@ async function buildReport(){
   leg((x,yy)=>{pdf.setFillColor(200,30,50);pdf.rect(x,yy-0.8,4,1.4,'F')},'Difficile, agité ou intense');
   leg((x,yy)=>{pdf.setFillColor(255,255,255);pdf.setDrawColor(...INK);pdf.setLineWidth(.3);pdf.circle(x+2,yy-1,0.85,'FD')},'Note (détail en fin de rapport)');
   leg((x,yy)=>{pdf.setFillColor(243,240,250);pdf.setDrawColor(205,198,222);pdf.rect(x,yy-3,4,4,'FD')},'Nuit (20h-7h)');
-  font(7.5,'normal',MUTED);T('1 carré = 1 heure, découpé en quarts d\'heure. La journée va de '+START+'h à '+((START+23)%24)+'h le lendemain.',M,ly+6);
+  font(7.5,'normal',MUTED);T('1 carré = 1 heure, découpé en quarts d\'heure. La journée va de '+H0+'h à '+((H0+23)%24)+'h le lendemain.',M,ly+6);
 
   // Next pages, portrait: figures, charts, details and notes.
   pdf.addPage('a4','portrait');W=210;M=16;CW=W-2*M;y=18;
@@ -1437,7 +1393,7 @@ async function buildReport(){
   if(!notes.length){font(9,'normal',MUTED);T('Aucune note sur la période.',M,y);y+=6}
   for(const e of notes){
     const d=new Date(e.day+'T12:00'), it=byId[e.type], sb=e.sub&&SUBS[e.sub];
-    const head=`${fd(d,{weekday:'short',day:'numeric',month:'short'}).replace('.','')} · ${tlabel(e.start)}–${tlabel(e.start+e.span)} · ${it.label}${sb?' ('+sb.label+')':''}`;
+    const head=`${fd(d,{weekday:'short',day:'numeric',month:'short'}).replace('.','')} · ${tlabel(e.start,startOf(e.day))}–${tlabel(e.start+e.span,startOf(e.day))} · ${it.label}${sb?' ('+sb.label+')':''}`;
     const lines=pdf.splitTextToSize(pdfTxt([e.tags&&e.tags.length?'['+e.tags.join(', ')+']':'',e.note||''].filter(Boolean).join(' ')),CW-6);
     need(8+lines.length*4.6);
     font(8.5,'bold',ACC);T(head,M,y);y+=4.8;
@@ -1494,18 +1450,18 @@ function wq(v,w,q){
 }
 const median=v=>wq(v,v.map(()=>1),.5);
 const meanSd=a=>{if(!a.length)return [0,0];const m=a.reduce((x,y)=>x+y,0)/a.length;return [m,a.length>1?Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/(a.length-1)):0]};
-const clock=min=>{const m=Math.round(START*60+min)%1440;return `${Math.floor(m/60)}h${pad(m%60)}`};
+const clock=(min,s=START)=>{const m=((Math.round(s*60+min)%1440)+1440)%1440;return `${Math.floor(m/60)}h${pad(m%60)}`};
 // A day counts once it is over and its night is noted (or 8 h of sleep at least): a day with a nap only would drag the level down.
 function dayInfo(docs,k,today){
   const E=docs.filter(e=>e.day===k&&byId[e.type]), S=E.filter(e=>SLEEP.includes(e.type)), total=S.reduce((a,e)=>a+e.span*15,0);
   return {E,S,total,complete:k!==today&&(S.some(e=>e.type==='sommeil')||total>=480)};
 }
-// Night wakings of one agenda day: every break in the night's sleep (from 6 pm), and every milk feed or crying
+// Night wakings of one agenda day whose slots count from hour s: every break in the night's sleep (from 6 pm), and every milk feed or crying
 // logged inside the night, since parents often note those without cutting the sleep. Overlapping or touching
 // events count once. Returns the number of wakings, the slot each one starts at, and the night's first and last
 // sleep slots (a, b); null when no night sleep is logged.
-function nightWakes(E){
-  const S=E.filter(e=>e.type==='sommeil'&&e.start>=(18-START)*4).map(e=>[e.start,e.start+e.span]).sort((x,y)=>x[0]-y[0]);
+function nightWakes(E,s){
+  const S=E.filter(e=>e.type==='sommeil'&&e.start>=(18-s)*4).map(e=>[e.start,e.start+e.span]).sort((x,y)=>x[0]-y[0]);
   if(!S.length)return null;
   const seg=[];for(const s of S){const l=seg[seg.length-1];if(l&&s[0]<=l[1])l[1]=Math.max(l[1],s[1]);else seg.push(s.slice())}
   const a=seg[0][0], b=seg[seg.length-1][1], W=[];
@@ -1513,7 +1469,7 @@ function nightWakes(E){
   E.forEach(e=>{if((e.type==='lait'||e.type==='pleurs')&&e.start>a&&e.start<b)W.push([e.start,e.start+e.span])});
   W.sort((x,y)=>x[0]-y[0]);const t=[];let end=-1;
   for(const w of W){if(w[0]>end)t.push(w[0]);end=Math.max(end,w[1])}
-  return {n:t.length,t,a,b};
+  return {n:t.length,t,a,b,s};
 }
 // Where a waking sits in its night: 0 at bedtime, 1 at the morning wake-up (kept off the very edges).
 const wkPos=(w,s)=>Math.min(.96,Math.max(.04,(s-w.a)/(w.b-w.a)));
@@ -1530,17 +1486,19 @@ function corridor(vals,ago,hl,floor,ref){
 function sleepProfile(docs,keys){
   const today=dkey(agendaToday()), aw=ageWeeks(baby.birth), ref=sleepRef(aw), hl=aw==null?7:aw<13?5:10;
   // Sleep merged over the whole period, in quarter-hours, so that a night running past 7 am stays in one piece.
-  const all=[];keys.forEach((k,j)=>docs.forEach(e=>{if(e.day===k&&SLEEP.includes(e.type))all.push([j*SLOTS+e.start,j*SLOTS+e.start+e.span])}));
+  // Each day's slots count from its own day start: line them up on a 7h reference.
+  const base=(k,j)=>j*SLOTS+(startOf(k)-7)*4;
+  const all=[];keys.forEach((k,j)=>docs.forEach(e=>{if(e.day===k&&SLEEP.includes(e.type))all.push([base(k,j)+e.start,base(k,j)+e.start+e.span])}));
   all.sort((a,b)=>a[0]-b[0]);const seg=[];for(const s of all){const l=seg[seg.length-1];if(l&&s[0]<=l[1])l[1]=Math.max(l[1],s[1]);else seg.push(s.slice())}
   const D=[];
   keys.forEach((k,j)=>{
     const I=dayInfo(docs,k,today);if(!I.complete)return;
-    const lo=j*SLOTS, hi=lo+SLOTS, own=seg.filter(s=>s[1]>lo&&s[0]<hi), starts=seg.filter(s=>s[0]>=lo&&s[0]<hi), wk=[];
+    const s=startOf(k), lo=base(k,j), hi=lo+SLOTS, own=seg.filter(s=>s[1]>lo&&s[0]<hi), starts=seg.filter(s=>s[0]>=lo&&s[0]<hi), wk=[];
     // Daytime wake windows only (from 5 am to 7 pm), so that night wakings do not count.
-    for(let i=1;i<own.length;i++){const g0=own[i-1][1]-lo, g=(own[i][0]-own[i-1][1])*15;if(g0>=(5-START)*4&&g0<(19-START)*4&&g>=15&&g<=6*60)wk.push(g)}
-    const night=I.S.filter(e=>e.type==='sommeil'&&e.start>=(18-START)*4).sort((x,y)=>x.start-y.start)[0];
+    for(let i=1;i<own.length;i++){const g0=own[i-1][1]-lo, g=(own[i][0]-own[i-1][1])*15;if(g0>=(5-s)*4&&g0<(19-s)*4&&g>=15&&g<=6*60)wk.push(g)}
+    const night=I.S.filter(e=>e.type==='sommeil'&&e.start>=(18-s)*4).sort((x,y)=>x.start-y.start)[0];
     D.push({a:keys.length-1-j,total:I.total,naps:I.S.filter(e=>e.type==='sieste').length,
-      longest:starts.length?Math.max(...starts.map(s=>(s[1]-s[0])*15)):0,wk,bed:night?night.start*15:null});
+      longest:starts.length?Math.max(...starts.map(s=>(s[1]-s[0])*15)):0,wk,bed:night?night.start*15+(s-7)*60:null});
   });
   const P={aw,ref,days:D.length,ok:false};
   if(!D.length)return P;
@@ -1569,7 +1527,7 @@ function profileCard(P){
     rows.push(['Siestes',`${P.naps.toFixed(1).replace('.',',')} par jour`,'en moyenne']);
     if(P.longest)rows.push(['Plus longue plage',`environ ${hm(P.longest)}`,P.aw!=null&&P.aw<52?'se réveiller la nuit reste courant avant 1 an':"son plus long sommeil d'une traite"]);
     if(P.wake)rows.push(["Temps d'éveil",`environ ${hm(P.wake[0])}`,`habituellement entre ${hm(P.wake[1])} et ${hm(P.wake[2])}`]);
-    if(P.bed)rows.push(['Coucher du soir',`vers ${clock(P.bed[0])}`,`entre ${clock(P.bed[0]-P.bed[1])} et ${clock(P.bed[0]+P.bed[1])}`]);
+    if(P.bed)rows.push(['Coucher du soir',`vers ${clock(P.bed[0],7)}`,`entre ${clock(P.bed[0]-P.bed[1],7)} et ${clock(P.bed[0]+P.bed[1],7)}`]);
     const nn=nextNap(P);if(nn)rows.push(['Prochain sommeil',`entre ${clock(nn[0])} et ${clock(nn[1])}`,"d'après ses temps d'éveil récents"]);
   }
   const body=P.ok?`<dl class="prof">${rows.map(([k,v,d])=>`<div><dt>${k}</dt><dd><b>${v}</b><span>${d}</span></dd></div>`).join('')}</dl>`
@@ -1744,7 +1702,7 @@ function showHousehold(){
     er.textContent='';busy($('#mk'),'Création…');
     try{
       const ref=doc(collection(fs,'households'));
-      await setDoc(ref,{members:[uid],createdBy:uid,createdAt:serverTimestamp()});
+      await setDoc(ref,{members:[uid],createdBy:uid,createdAt:serverTimestamp(),dayStarts:[{from:'0000-00-00',h:DEFAULT_START}]});
       await setDoc(doc(fs,'users',uid),{household:ref.id});
       hid=ref.id;fillFamily();showCreated();
     }catch(e){er.textContent=errMsg(e);busy($('#mk'))}
