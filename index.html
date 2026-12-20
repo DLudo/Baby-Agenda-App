@@ -70,15 +70,15 @@ header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;
 
 .scroller{position:relative;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px 14px 130px;scroll-behavior:smooth}
 #rows{position:relative;display:grid;gap:8px}
-/* Evening, night and dawn painted along the list itself: 17h ≈ 42%, 21h ≈ 58%, 5h ≈ 92%. */
+/* Evening, night and dawn painted along the list itself: 17h ≈ 42%, 21h ≈ 58%, 5h ≈ 92% when the day starts at 7h; --dsh shifts them for another start. */
 #rows::before{content:"";position:absolute;z-index:-1;left:-14px;right:-14px;top:-30px;bottom:-130px;pointer-events:none;background:linear-gradient(180deg,
- transparent 0%,transparent 36%,
- light-dark(rgba(252,214,200,.55),rgba(255,140,120,.10)) 45%,
- light-dark(rgba(238,206,228,.7),rgba(170,90,170,.14)) 52%,
- light-dark(rgba(212,210,243,.85),rgba(40,36,110,.45)) 60%,
- light-dark(rgba(206,202,240,.9),rgba(20,18,60,.6)) 80%,
- light-dark(rgba(222,212,244,.8),rgba(60,40,90,.35)) 90%,
- light-dark(rgba(252,228,210,.75),rgba(255,180,120,.12)) 100%)}
+ transparent 0%,transparent calc(36% + var(--dsh,0%)),
+ light-dark(rgba(252,214,200,.55),rgba(255,140,120,.10)) calc(45% + var(--dsh,0%)),
+ light-dark(rgba(238,206,228,.7),rgba(170,90,170,.14)) calc(52% + var(--dsh,0%)),
+ light-dark(rgba(212,210,243,.85),rgba(40,36,110,.45)) calc(60% + var(--dsh,0%)),
+ light-dark(rgba(206,202,240,.9),rgba(20,18,60,.6)) calc(80% + var(--dsh,0%)),
+ light-dark(rgba(222,212,244,.8),rgba(60,40,90,.35)) calc(90% + var(--dsh,0%)),
+ light-dark(rgba(252,228,210,.75),rgba(255,180,120,.12)) calc(100% + var(--dsh,0%)))}
 .row{display:grid;grid-template-columns:48px minmax(0,1fr);gap:6px}
 .lab{touch-action:manipulation;transition:transform .15s;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.1;padding:0;font-weight:700;font-size:14px;background:var(--glass);border:1px solid var(--edge)}
 .lab:active{transform:scale(.94)}
@@ -450,6 +450,12 @@ details.diag pre{white-space:pre-wrap;word-break:break-all;font-size:11px;max-he
         <button role="radio" data-m="dark"><svg class="i" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10Z"/></svg>Nuit</button>
       </div>
     </div>
+    <div class="card" id="dayCard">
+      <h2>Début de journée</h2>
+      <p>Chaque page de l'agenda commence à cette heure et s'achève juste avant, le lendemain. Le réglage vaut pour tout le foyer : l'historique est reclassé, chaque activité garde son heure et les statistiques suivent.</p>
+      <select id="dStart" aria-label="Heure de début de journée"></select>
+      <p class="msg" id="mStart"></p>
+    </div>
     <div class="card" id="notif">
       <h2>Notifications</h2>
       <p id="nTxt">Reçois les messages du chat même quand l'app est fermée.</p>
@@ -523,7 +529,7 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,inMemoryPersistence,onIdTokenChanged,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut,updateProfile,updatePassword,verifyBeforeUpdateEmail,reauthenticateWithCredential,EmailAuthProvider,deleteUser} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,memoryLocalCache,doc,getDoc,getDocs,setDoc,addDoc,updateDoc,collection,query,where,orderBy,limitToLast,onSnapshot,writeBatch,arrayUnion,arrayRemove,deleteField,deleteDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,memoryLocalCache,doc,getDoc,getDocs,getDocsFromServer,setDoc,addDoc,updateDoc,collection,query,where,orderBy,limitToLast,onSnapshot,writeBatch,arrayUnion,arrayRemove,deleteField,deleteDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
 const fb=initializeApp({
   apiKey:'AIzaSyCOh_qyb7P1dwasVf5YLj50tDScmT6X_XI',
@@ -608,7 +614,8 @@ function syncActs(data){
 const liveItems=()=>[...ITEMS,...customs.filter(c=>!c.gone).map(c=>byId[c.id])];
 const dialList=()=>{const ids=(dialIds||ITEMS.map(x=>x.id)).filter((id,i,a)=>byId[id]&&!byId[id].gone&&a.indexOf(id)===i);return ids.slice(0,DIAL_MAX)};
 const dialItems=()=>dialList().map(id=>byId[id]);
-const START=7, SLOTS=96, KEY='agenda-bebe-v1';
+let START=7; const DAY_STARTS=[4,5,6,7,8,9,10,11];
+const SLOTS=96, KEY='agenda-bebe-v1';
 const $=s=>document.querySelector(s);
 const rowsEl=$('#rows'), dial=$('#dial'), scroller=$('#scroller');
 const svg=(d,cls='i')=>`<svg class="${cls}" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
@@ -622,7 +629,7 @@ const cache={};
 let hid=null, unsub=null;
 const esc=v=>String(v).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 
-// Agenda day starts at 7:00: before that, we are still on the previous day's sheet.
+// Agenda day starts at START (household setting `dayStart`, 7:00 by default): before that, we are still on the previous day's sheet.
 function agendaToday(){const n=new Date();const d=new Date(n.getFullYear(),n.getMonth(),n.getDate());if(n.getHours()<START)d.setDate(d.getDate()-1);return d}
 let day=agendaToday();
 let focus=null, expanded=null, history=[], dragging=null;
@@ -1021,6 +1028,7 @@ function listenHome(){
   if(unsubHome)unsubHome();unsubHome=null;if(!hid)return;
   unsubHome=onSnapshot(doc(fs,'households',hid),d=>{
     baby=(d.exists()&&d.data().baby)||{};
+    applyStart(d.exists()?d.data().dayStart:7);
     syncActs(d.exists()?d.data():{});
     if(cv==='settings')renderActs();
     if(focus)renderDial();
@@ -1028,6 +1036,85 @@ function listenHome(){
     if(cv==='baby')renderBaby(true);
   },()=>{});
 }
+// ---------- Day start (household field `dayStart`) ----------
+// Entries keep their slot relative to the day start, so changing it rewrites the whole history in the new frame.
+let moving=false;
+$('#dStart').innerHTML=DAY_STARTS.map(h=>`<option value="${h}">De ${h}h à ${(h+23)%24}h45 le lendemain</option>`).join('');
+$('#dStart').value=START;
+function applyStart(v){
+  const s=DAY_STARTS.includes(v)?v:7;
+  if(!moving)$('#dStart').value=s;
+  if(s===START)return;
+  const wasToday=dkey(day)===dkey(agendaToday());
+  START=s;evoMem=null;
+  document.documentElement.style.setProperty('--dsh',((7-START)/24*100).toFixed(3)+'%');
+  // Other days in the cache hold slots of the old frame.
+  for(const k in cache)if(k!==dkey(day))delete cache[k];
+  if(wasToday){const t=agendaToday();if(dkey(t)!==dkey(day)){day=t;listen()}}
+  if(cv==='stats')renderStats();
+}
+const dayNo=k=>{const [y,m,d]=k.split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5)};
+const noDay=n=>{const d=new Date(n*864e5);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`};
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+// Pure: from the entries of the old frame (day start `from`), the entries of the new one (`to`).
+// Pieces that the old boundary had cut are joined back first, then whatever crosses the new boundary is cut there.
+function reframe(old,from,to){
+  const D=(to-from)*4;
+  const iv=old.map(e=>{const o=dayNo(e.day)*SLOTS+e.start;return {...e,sub:e.sub||null,a:o,b:o+e.span}}).sort((x,y)=>x.a-y.a||x.b-y.b);
+  const at=new Map();for(const e of iv)if(e.a%SLOTS===0)(at.get(e.a)||at.set(e.a,[]).get(e.a)).push(e);
+  const gone=new Set();
+  for(const e of iv){
+    if(gone.has(e.id))continue;
+    for(;;){
+      if(e.b%SLOTS)break;
+      const n=(at.get(e.b)||[]).find(x=>!gone.has(x.id)&&x.id!==e.id&&x.type===e.type&&x.sub===e.sub&&!(x.note&&e.note));
+      if(!n)break;
+      gone.add(n.id);e.b=n.b;if(n.note)e.note=n.note;
+      if(n.tags)e.tags=[...new Set([...(e.tags||[]),...n.tags])].slice(0,12);
+    }
+  }
+  const out=[];
+  for(const e of iv){
+    if(gone.has(e.id))continue;
+    let a=e.a-D, first=true;const b=e.b-D;
+    while(a<b){
+      const dn=Math.floor(a/SLOTS), end=Math.min(b,(dn+1)*SLOTS);
+      out.push({id:first?e.id:newId(),day:noDay(dn),type:e.type,sub:e.sub,start:a-dn*SLOTS,span:end-a,...(first&&e.note?{note:e.note}:{}),...(first&&e.tags&&e.tags.length?{tags:e.tags}:{})});
+      a=end;first=false;
+    }
+  }
+  return {out,gone};
+}
+async function moveDayStart(to){
+  const from=START;if(to===from||moving)return;
+  const msg=(t,ok=true)=>{const m=$('#mStart');m.textContent=t;m.className='msg '+(ok?'ok':'ko')};
+  moving=true;$('#dStart').disabled=true;msg('Reclassement de l\'historique…');
+  try{
+    const col=collection(fs,'households',hid,'entries');
+    const docs=(await getDocsFromServer(col)).docs.map(d=>({id:d.id,...d.data()})).filter(e=>/^\d{4}-\d{2}-\d{2}$/.test(e.day||'')&&okEntry(e));
+    const prev=new Map(docs.map(e=>[e.id,e])), {out,gone}=reframe(docs,from,to), ops=[];
+    for(const id of gone)ops.push(b=>b.delete(doc(col,id)));
+    for(const e of out){
+      const o=prev.get(e.id);
+      if(o&&o.day===e.day&&o.start===e.start&&o.span===e.span&&(o.note||'')===(e.note||'')&&(o.tags||[]).join('|')===(e.tags||[]).join('|'))continue;
+      const {id,...data}=e;
+      ops.push(b=>b.set(doc(col,id),{...data,by:auth.currentUser.uid,updatedAt:serverTimestamp()}));
+    }
+    if(focus)close();
+    // Firestore batches hold 500 writes; the setting itself goes with the last one.
+    for(let i=0;i<ops.length||i===0;i+=450){
+      const b=writeBatch(fs);ops.slice(i,i+450).forEach(f=>f(b));
+      if(i+450>=ops.length)b.update(doc(fs,'households',hid),{dayStart:to});
+      await b.commit();
+    }
+    applyStart(to);if(cv==='agenda')render();
+    msg(`La journée commence désormais à ${to}h.`);
+  }catch(err){
+    msg('Changement impossible : '+(err.code==='unavailable'?'connexion nécessaire':err.code||err.message),false);
+    $('#dStart').value=START;
+  }finally{moving=false;$('#dStart').disabled=false}
+}
+$('#dStart').onchange=()=>moveDayStart(+$('#dStart').value);
 let savedT;
 function saveBaby(patch){
   baby={...baby,...patch};
@@ -1294,7 +1381,7 @@ async function buildReport(){
   leg((x,yy)=>{pdf.setFillColor(200,30,50);pdf.rect(x,yy-0.8,4,1.4,'F')},'Difficile, agité ou intense');
   leg((x,yy)=>{pdf.setFillColor(255,255,255);pdf.setDrawColor(...INK);pdf.setLineWidth(.3);pdf.circle(x+2,yy-1,0.85,'FD')},'Note (détail en fin de rapport)');
   leg((x,yy)=>{pdf.setFillColor(243,240,250);pdf.setDrawColor(205,198,222);pdf.rect(x,yy-3,4,4,'FD')},'Nuit (20h-7h)');
-  font(7.5,'normal',MUTED);T('1 carré = 1 heure, découpé en quarts d\'heure. La journée va de 7h à 6h le lendemain.',M,ly+6);
+  font(7.5,'normal',MUTED);T('1 carré = 1 heure, découpé en quarts d\'heure. La journée va de '+START+'h à '+((START+23)%24)+'h le lendemain.',M,ly+6);
 
   // Next pages, portrait: figures, charts, details and notes.
   pdf.addPage('a4','portrait');W=210;M=16;CW=W-2*M;y=18;
@@ -1450,7 +1537,7 @@ function sleepProfile(docs,keys){
     const I=dayInfo(docs,k,today);if(!I.complete)return;
     const lo=j*SLOTS, hi=lo+SLOTS, own=seg.filter(s=>s[1]>lo&&s[0]<hi), starts=seg.filter(s=>s[0]>=lo&&s[0]<hi), wk=[];
     // Daytime wake windows only (from 5 am to 7 pm), so that night wakings do not count.
-    for(let i=1;i<own.length;i++){const g0=own[i-1][1]-lo, g=(own[i][0]-own[i-1][1])*15;if(g0>=-8&&g0<48&&g>=15&&g<=6*60)wk.push(g)}
+    for(let i=1;i<own.length;i++){const g0=own[i-1][1]-lo, g=(own[i][0]-own[i-1][1])*15;if(g0>=(5-START)*4&&g0<(19-START)*4&&g>=15&&g<=6*60)wk.push(g)}
     const night=I.S.filter(e=>e.type==='sommeil'&&e.start>=(18-START)*4).sort((x,y)=>x.start-y.start)[0];
     D.push({a:keys.length-1-j,total:I.total,naps:I.S.filter(e=>e.type==='sieste').length,
       longest:starts.length?Math.max(...starts.map(s=>(s[1]-s[0])*15)):0,wk,bed:night?night.start*15:null});
