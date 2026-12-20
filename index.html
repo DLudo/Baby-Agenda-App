@@ -304,6 +304,7 @@ input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;min-he
 .leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:600;color:var(--muted);margin:2px 0 0}
 .leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .rep{margin-top:14px}.rep .btn{width:100%}
+.mdx{margin-top:16px;padding-top:14px;border-top:1px solid light-dark(rgba(31,26,46,.07),rgba(255,255,255,.07))}.mdx h3{margin:0 0 4px;font-size:15px}.mdx .grid2{margin-top:10px}.mdx .fld{margin-bottom:10px}.mdx .btn{width:100%}
 .range{color:var(--muted);font-size:14px;font-weight:600;text-align:center;margin:-12px 0 16px}
 details.tbl table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
 details.tbl th,details.tbl td{padding:6px 4px;text-align:right;border-bottom:1px solid light-dark(rgba(31,26,46,.08),rgba(255,255,255,.08))}
@@ -978,7 +979,7 @@ function showView(v){
   if(v==='agenda'){render();scrollToNow()}
   if(v==='settings'){fillFamily();fillNotif();renderActs();document.querySelectorAll('#settings .msg').forEach(m=>m.textContent='')}
   if(v==='baby')renderBaby();
-  if(v==='stats'){renderStats();repFile=null;$('#repBtn').textContent='Préparer le rapport';$('#repMsg').textContent=''}
+  if(v==='stats'){mdFile=null;mdRange=null;renderStats();repFile=null;$('#repBtn').textContent='Préparer le rapport';$('#repMsg').textContent=''}
   if(v==='chat'){renderChat(true);markRead()}
 }
 // Browser history: the agenda is the base page and any other view sits one step above it,
@@ -1200,7 +1201,7 @@ async function renderStats(){
   const wkTxt=w=>w.n?`${w.n} réveil${w.n>1?'s':''} la nuit : ${w.t.map(t=>clock(t*15)).join(', ')}`:'aucun réveil la nuit', anyWk=per.some(p=>p.wk&&p.wk.n);
   // Meals: every milk feed (breast or bottle) and every meal counts once, whatever its length.
   const milk=baby.feed==='sein'?['Tétées','tétée','tétées']:baby.feed==='biberon'?['Biberons','biberon','biberons']:['Tétées et biberons','prise de lait','prises de lait'];
-  $('#stBody').innerHTML=!anyData?'<p class="empty">Aucune activité notée cette semaine : les graphiques apparaîtront au fil des saisies.</p>':`
+  $('#stBody').innerHTML=!anyData?`<p class="empty">Aucune activité notée cette semaine : les graphiques apparaîtront au fil des saisies.</p><div class="card"><h2>Repas</h2>${mdBlock()}</div>`:`
   <div class="tiles">
     <div class="tile"><b>${hm(avg(p=>p.sieste+p.nuit))}</b><span>de sommeil / jour</span></div>
     <div class="tile"><b>${wkAvg}</b><span>réveils / nuit</span></div>
@@ -1214,7 +1215,8 @@ async function renderStats(){
   ${evoCard(P)}
   <div class="card"><h2>Repas</h2><p class="sub2">Prises de lait, au sein ou au biberon, et repas notés, par jour.</p>
     <p class="leg"><span><i style="background:#4A8FD9"></i>${milk[0]}</span><span><i style="background:#EE9A5D"></i>Repas</span></p>
-    ${chart('cR',per.map(p=>[p.lait,p.repas]),Math.max(...per.map(p=>p.lait+p.repas)),'#4A8FD9','#EE9A5D',v=>v,i=>{const p=per[i],n=p.lait+p.repas;return `${fd(i)} : ${n} prise${n>1?'s':''} (${p.lait} ${p.lait>1?milk[2]:milk[1]}, ${p.repas} repas)`})}</div>
+    ${chart('cR',per.map(p=>[p.lait,p.repas]),Math.max(...per.map(p=>p.lait+p.repas)),'#4A8FD9','#EE9A5D',v=>v,i=>{const p=per[i],n=p.lait+p.repas;return `${fd(i)} : ${n} prise${n>1?'s':''} (${p.lait} ${p.lait>1?milk[2]:milk[1]}, ${p.repas} repas)`})}
+    ${mdBlock()}</div>
   <div class="tiles" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px">
     <div class="tile"><b>${avg(p=>p.repas).toFixed(1).replace('.',',')}</b><span>repas / jour</span></div>
     <div class="tile"><b>${avg(p=>p.lait).toFixed(1).replace('.',',')}</b><span>prises de lait / jour</span></div>
@@ -1227,6 +1229,111 @@ async function renderStats(){
   drawBands('#cS',P.ok?[{lo:P.lo,hi:P.hi,cls:'own'+(P.solid?'':' tentative')}]:[],lines,Math.max(sMax,1));
   mountEvolution(P);
 }
+// ---------- Meals report in Markdown, over a chosen period (for an AI or a practitioner) ----------
+let mdFile=null, mdRange=null;
+const MD_MAX=92;
+function mdBlock(){
+  const t=agendaToday(), r=mdRange||{a:dkey(new Date(t.getFullYear(),t.getMonth(),t.getDate()-13)),b:dkey(t)};
+  return `<div class="mdx" id="mdx"><h3>Rapport complet des repas</h3>
+    <p class="sub2">Chaque prise de lait et chaque repas, avec l’heure, la durée, le ressenti, les statuts et les notes, au format Markdown (.md), prêt à confier à une IA ou à transmettre à un praticien.</p>
+    <div class="grid2"><div class="fld"><label for="mdA">Du</label><input id="mdA" type="date" value="${r.a}" max="${dkey(t)}"></div>
+    <div class="fld"><label for="mdB">Au</label><input id="mdB" type="date" value="${r.b}" max="${dkey(t)}"></div></div>
+    <button class="btn" id="mdBtn">${mdFile?'Télécharger le rapport (.md)':'Préparer le rapport (.md)'}</button><p class="msg" id="mdMsg">${mdFile?'Prêt : '+esc(mdFile.name):''}</p></div>`;
+}
+async function buildMealsMd(a,b){
+  const D=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+  const days=[];for(let d=D(a);d<=D(b);d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1))days.push(d);
+  const keys=days.map(dkey), FEEDS=['lait','repas'];
+  const docs=(await getDocs(query(collection(fs,'households',hid,'entries'),where('day','>=',a),where('day','<=',b)))).docs.map(d=>d.data())
+    .filter(e=>FEEDS.includes(e.type)&&keys.includes(e.day)).sort((x,y)=>x.day<y.day?-1:x.day>y.day?1:x.start-y.start);
+  const fd=(d,o)=>d.toLocaleDateString('fr-FR',o).replace(/[\u202F\u00A0]/g,' ');
+  const dec=v=>v.toFixed(1).replace('.',','), cell=v=>String(v==null||v===''?'–':v).replace(/\|/g,'\\|').replace(/\s*\n+\s*/g,' / ').trim()||'–';
+  const who=[baby.first,baby.last].filter(Boolean).join(' ')||'Bébé';
+  const milkName=baby.feed==='sein'?'Tétée':baby.feed==='biberon'?'Biberon':'Lait (sein ou biberon)';
+  const kind=e=>e.type==='lait'?milkName:'Repas';
+  const feel=e=>e.sub==='facile'?'Facile':e.sub==='difficile'?'Difficile':'Non précisé';
+  // Absolute minute of each feed, so gaps run across midnight and across days.
+  const at=e=>keys.indexOf(e.day)*1440+START*60+e.start*15;
+  const gap=new Map();docs.forEach((e,i)=>{if(i)gap.set(e,at(e)-at(docs[i-1]))});
+  const L=[], P=x=>L.push(x);
+  const span=`du ${fd(days[0],{weekday:'long',day:'numeric',month:'long',year:'numeric'})} au ${fd(days[days.length-1],{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`;
+  P(`# Rapport des repas · ${who}`);P('');
+  P(`Période : ${span} (${days.length} jour${days.length>1?'s':''}).  `);
+  P(`Généré le ${fd(new Date(),{day:'numeric',month:'long',year:'numeric'})} à ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} depuis l’application Agenda bébé.`);P('');
+  P('## Contexte');P('');
+  const W8=(baby.weights||[]).slice().sort((x,y)=>x.d<y.d?-1:1);
+  const FEED={sein:'allaitement au sein',biberon:'biberon',mixte:'allaitement mixte (sein et biberon)'};
+  if(baby.birth)P(`- Naissance : ${fd(new Date(baby.birth+'T12:00'),{day:'numeric',month:'long',year:'numeric'})} (âge actuel : ${ageStr(baby.birth)})`);
+  if(baby.feed)P(`- Mode d’alimentation déclaré : ${FEED[baby.feed]}`);
+  if(W8.length)P(`- Pesées : ${W8.slice(-6).map(w=>`${String(w.kg).replace('.',',')} kg le ${fd(new Date(w.d+'T12:00'),{day:'numeric',month:'short',year:'numeric'})}`).join(' ; ')}`);
+  P('- Saisie : les parents notent chaque activité sur un agenda découpé en créneaux de 15 minutes ; heures et durées sont donc arrondies au quart d’heure.');
+  P('- Une journée d’agenda va de 7h à 6h le lendemain : une prise à 2h du matin figure sous la journée de la veille.');
+  P('- « Lait » regroupe les tétées et les biberons, « Repas » les repas solides ou à la cuillère. Le ressenti (facile ou difficile) et les statuts sont choisis par le parent ; les notes sont libres.');
+  P('');
+  // Summary
+  const per=keys.map((k,i)=>{const E=docs.filter(e=>e.day===k);return {k,d:days[i],E,lait:E.filter(e=>e.type==='lait').length,repas:E.filter(e=>e.type==='repas').length,
+    easy:E.filter(e=>e.sub==='facile').length,hard:E.filter(e=>e.sub==='difficile').length,min:E.reduce((s,e)=>s+e.span*15,0)}});
+  const filled=per.filter(p=>p.E.length), nf=filled.length||1;
+  P('## Synthèse');P('');
+  if(!docs.length){P('Aucune prise de lait ni aucun repas noté sur la période.');P('')}
+  else{
+    const G=[...gap.values()].filter(g=>g<=12*60), tags={};
+    docs.forEach(e=>(e.tags||[]).forEach(t=>tags[t]=(tags[t]||0)+1));
+    const top=Object.entries(tags).sort((x,y)=>y[1]-x[1]);
+    const nl=docs.filter(e=>e.type==='lait').length, nr=docs.length-nl, nh=docs.filter(e=>e.sub==='difficile').length, ne=docs.filter(e=>e.sub==='facile').length;
+    P(`- Jours comportant au moins une prise : ${filled.length} sur ${days.length}`);
+    P(`- Prises notées : ${docs.length} (${nl} de lait, ${nr} repas), soit ${dec(docs.length/nf)} par jour noté (${dec(nl/nf)} de lait, ${dec(nr/nf)} repas)`);
+    P(`- Durée moyenne d’une prise : ${hm(docs.reduce((s,e)=>s+e.span*15,0)/docs.length)}${nl&&nr?` (lait ${hm(docs.filter(e=>e.type==='lait').reduce((s,e)=>s+e.span*15,0)/nl)}, repas ${hm(docs.filter(e=>e.type==='repas').reduce((s,e)=>s+e.span*15,0)/nr)})`:''}`);
+    P(`- Ressenti : ${ne} facile${ne>1?'s':''}, ${nh} difficile${nh>1?'s':''}, ${docs.length-ne-nh} non précisé${docs.length-ne-nh>1?'s':''}${ne+nh?` (${Math.round(nh/(ne+nh)*100)} % de difficiles parmi les prises qualifiées)`:''}`);
+    if(G.length)P(`- Écart entre deux prises consécutives : médiane ${hm(median(G))}, de ${hm(Math.min(...G))} à ${hm(Math.max(...G))} (écarts de plus de 12 h exclus)`);
+    P(`- Statuts signalés : ${top.length?top.map(([t,n])=>`${t} (${n})`).join(', '):'aucun'}`);
+    P(`- Prises accompagnées d’une note : ${docs.filter(e=>e.note).length}`);
+    P('');
+    P('## Vue jour par jour');P('');
+    P('| Jour | Lait | Repas | Faciles | Difficiles | Temps total | Première prise | Dernière prise |');
+    P('|---|---:|---:|---:|---:|---:|---|---|');
+    per.forEach(p=>P(`| ${fd(p.d,{weekday:'short',day:'numeric',month:'short'})} | ${p.lait} | ${p.repas} | ${p.easy} | ${p.hard} | ${p.min?hm(p.min):'–'} | ${p.E.length?tlabel(p.E[0].start):'–'} | ${p.E.length?tlabel(p.E[p.E.length-1].start):'–'} |`));
+    P('');
+    P('## Détail des prises');P('');
+    P('_« Écart » : temps écoulé depuis le début de la prise précédente, lait ou repas (laissé vide au-delà de 24 h)._');P('');
+    for(const p of filled){
+      P(`### ${fd(p.d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`);P('');
+      P('| Début | Fin | Durée | Type | Ressenti | Écart | Statuts | Note |');
+      P('|---|---|---:|---|---|---:|---|---|');
+      p.E.forEach(e=>P(`| ${tlabel(e.start)} | ${tlabel(e.start+e.span)} | ${dur(e.span)} | ${kind(e)} | ${feel(e)} | ${gap.has(e)&&gap.get(e)<=1440?hm(gap.get(e)):'–'} | ${cell((e.tags||[]).join(', '))} | ${cell(e.note)} |`));
+      P('');
+    }
+  }
+  P('## Pistes pour une analyse par IA');P('');
+  P('> Voici le journal des repas de mon bébé. Peux-tu dégager le rythme des prises (fréquence, écarts, heures habituelles), repérer les moments ou les circonstances associés aux prises difficiles et aux statuts signalés, relever l’évolution sur la période, puis rédiger une synthèse claire à présenter à un pédiatre, en distinguant les observations des hypothèses ?');
+  P('');
+  P('_Ces données sont saisies par les parents et ne constituent pas un avis médical._');
+  const name=`repas-${(baby.first||'bebe').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${a}-au-${b}.md`;
+  return new File([L.join('\n')+'\n'],name,{type:'text/markdown'});
+}
+$('#stBody').addEventListener('change',e=>{if(e.target.id==='mdA'||e.target.id==='mdB'){mdFile=null;mdRange={a:$('#mdA').value,b:$('#mdB').value};$('#mdBtn').textContent='Préparer le rapport (.md)';$('#mdMsg').textContent=''}});
+$('#stBody').addEventListener('click',async e=>{
+  if(!e.target.closest('#mdBtn'))return;
+  const b=$('#mdBtn'), m=$('#mdMsg');
+  // Second tap: share or download (iOS needs a fresh tap for the share sheet).
+  if(mdFile){
+    try{
+      if(navigator.canShare&&navigator.canShare({files:[mdFile]}))await navigator.share({files:[mdFile],title:'Rapport des repas'});
+      else{const a=document.createElement('a');a.href=URL.createObjectURL(mdFile);a.download=mdFile.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+    }catch(err){if(err.name!=='AbortError')m.textContent='Téléchargement impossible ('+(err.message||err)+')'}
+    return;
+  }
+  let a=$('#mdA').value, z=$('#mdB').value;
+  if(!a||!z)return m.textContent='Choisis une date de début et une date de fin.';
+  if(a>z)[a,z]=[z,a];
+  const n=Math.round((new Date(z+'T12:00')-new Date(a+'T12:00'))/864e5)+1;
+  if(n>MD_MAX)return m.textContent=`Choisis une période de ${MD_MAX} jours au plus.`;
+  mdRange={a,b:z};$('#mdA').value=a;$('#mdB').value=z;
+  b.disabled=true;b.textContent='Préparation…';m.textContent='';
+  try{mdFile=await buildMealsMd(a,z);b.textContent='Télécharger le rapport (.md)';m.textContent='Prêt : '+mdFile.name}
+  catch(err){diag('md '+(err.code||err.message));b.textContent='Préparer le rapport (.md)';m.textContent='Rapport impossible ('+(err.code||err.message)+')'}
+  b.disabled=false;
+});
 // ---------- PDF report over the last 14 days (built on the phone, nothing on the server) ----------
 let repFile=null;
 const loadPdf=()=>window.jspdf?Promise.resolve(window.jspdf):new Promise((ok,ko)=>{const t=document.createElement('script');t.src='/vendor/jspdf.umd.min.js';t.onload=()=>ok(window.jspdf);t.onerror=()=>ko(new Error('jsPDF'));document.head.appendChild(t)});
