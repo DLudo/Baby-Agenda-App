@@ -9,5 +9,6 @@ Page statique autonome (`index.html`), sans étape de build : un import tel quel
 - **Authentication** : fournisseur « E-mail/Mot de passe » activé.
 - **Firestore** : base créée, règles de `firestore.rules` publiées.
 - Modèle : `users/{uid}.household` → `households/{hid}` (`members`) → `households/{hid}/entries/{id}` (`day`, `type`, `sub`, `start`, `span`).
+- Liste de courses : champ `courses` du foyer, une table `id → {t, ok, by, at}` dont chaque article est écrit séparément ; aucune règle Firestore à publier.
 - Le code d'invitation d'un foyer est son identifiant ; il s'affiche dans Réglages.
 - Hors ligne : cache Firestore persistant + `sw.js` pour la page et les bibliothèques.
