@@ -169,6 +169,8 @@ header{padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 10px;display:grid;
 .seg-ctl button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:6px;height:48px;border-radius:999px;font-weight:700;font-size:15px;color:var(--muted)}
 .seg-ctl button[aria-checked=true]{color:var(--ink)}
 .seg-ctl.none::before{opacity:0}
+.seg-ctl.two{margin-top:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg-ctl.two::before{width:calc((100% - 8px)/2)}
 .seg-ctl svg.i{width:18px;height:18px}
 #gate{flex:1;display:grid;align-content:center;justify-items:center;gap:18px;padding:calc(env(safe-area-inset-top,0px) + 24px) 20px 40px;text-align:center}
 #gate[hidden]{display:none}
@@ -265,7 +267,10 @@ input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;min-he
 .chart{position:relative;margin:6px 0 4px}
 .wsvg{display:block;width:100%;height:170px;overflow:visible}
 .wsvg text{font:600 12px Figtree,system-ui,sans-serif;fill:var(--muted)}
-.wsvg .lbl{fill:var(--ink);font-weight:700}
+.wsvg .lbl{fill:var(--ink);font-weight:700;paint-order:stroke;stroke:light-dark(#FFF9F6,#2A2445);stroke-width:3px;stroke-linejoin:round}
+.wsvg.lanes{height:260px}
+.wsvg.lanes text{font-size:11px}.wsvg.lanes .lbl{font-size:13px}
+.card p.wtxt{margin:12px 0 0;color:var(--ink);line-height:1.45}
 .wlist{display:grid;gap:6px;margin:10px 0 14px;padding:0;list-style:none;max-height:180px;overflow:auto}
 .wlist li{display:flex;justify-content:space-between;align-items:center;font-size:14px;padding:0 0 0 6px}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
@@ -403,8 +408,13 @@ details.diag pre{white-space:pre-wrap;word-break:break-all;font-size:11px;max-he
     </div>
     <div class="card">
       <h2>Courbe de poids</h2>
+      <div class="seg-ctl two" id="bSex" role="radiogroup" aria-label="Couloirs de poids">
+        <button role="radio" data-s="f">Fille</button><button role="radio" data-s="g">Garçon</button>
+      </div>
+      <p class="wtxt" id="wTxt"></p>
       <div class="chart" id="wChart"><svg class="wsvg" id="wsvg" role="img" aria-label="Courbe de poids"></svg></div>
       <ul class="wlist" id="wlist"></ul>
+      <p class="fine" id="wFine" style="margin:0 0 14px" hidden>Couloirs : 3e, 15e, 50e, 85e et 97e percentiles des normes de croissance de l'OMS, de la naissance à 5 ans. Les courbes du carnet de santé français diffèrent légèrement. C'est l'évolution dans le temps qui compte, plus qu'une pesée isolée : parlez-en à votre pédiatre en cas de doute. Pour un bébé prématuré, les repères se lisent en âge corrigé.</p>
       <form class="grid2" id="fW">
         <div class="fld"><label for="wDate">Date</label><input id="wDate" type="date" required></div>
         <div class="fld"><label for="wKg">Poids (kg)</label><input id="wKg" type="number" inputmode="decimal" step="0.01" min="0.5" max="40" placeholder="4,25" required></div>
@@ -1094,6 +1104,9 @@ function renderBaby(remote){
   const F=['sein','biberon','mixte'], fi=F.indexOf(baby.feed);
   $('#bFeed').style.setProperty('--k',Math.max(0,fi));$('#bFeed').classList.toggle('none',fi<0);
   $('#bFeed').querySelectorAll('button').forEach(b=>b.setAttribute('aria-checked',b.dataset.f===baby.feed));
+  const si=['f','g'].indexOf(baby.sex);
+  $('#bSex').style.setProperty('--k',Math.max(0,si));$('#bSex').classList.toggle('none',si<0);
+  $('#bSex').querySelectorAll('button').forEach(b=>b.setAttribute('aria-checked',b.dataset.s===baby.sex));
   const H=(baby.habits||[]).slice().sort((x,y)=>toIdx(x.from)-toIdx(y.from));
   $('#habs').innerHTML=H.length?H.map(h=>{const it=byId[h.type];if(!it)return '';const A=art(h.type);
     return `<li>${A?img(A):svg(ico(h.type))}<b>${it.label}</b><span>${esc(h.from)}${h.to?' – '+esc(h.to):''}</span><button class="x" data-del="${esc(h.id)}" aria-label="Supprimer l'habitude ${it.label}">${svg('M6 6l12 12M18 6 6 18')}</button></li>`}).join(''):'<p class="empty">Aucune habitude pour le moment.</p>';
@@ -1105,8 +1118,9 @@ function renderBaby(remote){
 const deb=(fn,ms=500)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms)}};
 const saveName=deb(()=>saveBaby({first:$('#bFirst').value.trim(),last:$('#bLast').value.trim()}));
 $('#bFirst').oninput=saveName;$('#bLast').oninput=saveName;
-$('#bBirth').onchange=()=>{saveBaby({birth:$('#bBirth').value||null});$('#bAge').textContent=ageStr($('#bBirth').value)};
+$('#bBirth').onchange=()=>{saveBaby({birth:$('#bBirth').value||null});renderBaby(true)};
 $('#bFeed').onclick=e=>{const b=e.target.closest('button');if(!b)return;saveBaby({feed:b.dataset.f});renderBaby()};
+$('#bSex').onclick=e=>{const b=e.target.closest('button');if(!b)return;saveBaby({sex:b.dataset.s});renderBaby(true)};
 $('#fHab').onsubmit=e=>{
   e.preventDefault();
   const from=$('#hFrom').value, to=$('#hTo').value;
@@ -1125,8 +1139,62 @@ $('#fW').onsubmit=e=>{
 };
 $('#wlist').onclick=e=>{const b=e.target.closest('[data-wdel]');if(b){saveBaby({weights:(baby.weights||[]).filter(w=>w.d!==b.dataset.wdel)});renderBaby()}};
 
+// WHO Child Growth Standards, weight for age, birth to 5 years: [day, L, M, S] knots taken from the daily tables
+// (github.com/WorldHealthOrganization/anthro), interpolated in between; the lanes stay within 0.1 % or 5 g of the source, rounding aside.
+const WHO_KG={
+  f:[[0,.381,3.232,.1417],[1,.326,3.196,.1458],[3,.299,3.232,.1466],[7,.267,3.339,.146],[12,.24,3.498,.1442],[19,.21,3.758,.1414],[30,.173,4.172,.1374],[40,.145,4.515,.1344],[50,.12,4.824,.1321],[60,.098,5.105,.1301],[73,.072,5.435,.1282],[88,.046,5.776,.1265],[105,.019,6.12,.1251],[124,-.008,6.462,.1239],[146,-.036,6.809,.1229],[172,-.065,7.165,.1222],[203,-.095,7.533,.1218],[241,-.127,7.925,.1218],[289,-.161,8.354,.1221],[357,-.198,8.887,.1226],[468,-.242,9.681,.123],[774,-.299,11.776,.1242],[931,-.311,12.82,.1261],[1187,-.324,14.414,.1313],[1661,-.345,17.258,.1442],[1826,-.352,18.218,.1482]],
+  g:[[0,.349,3.346,.146],[1,.313,3.317,.1469],[3,.296,3.363,.1465],[7,.278,3.488,.1448],[12,.263,3.671,.1424],[18,.25,3.927,.1395],[30,.23,4.452,.1341],[39,.219,4.817,.1307],[48,.209,5.147,.1276],[58,.2,5.478,.1246],[69,.19,5.806,.1218],[81,.181,6.127,.1192],[94,.172,6.438,.1168],[110,.162,6.777,.1145],[128,.152,7.115,.1125],[150,.141,7.477,.1109],[175,.129,7.834,.1098],[205,.117,8.206,.1091],[243,.102,8.61,.1088],[291,.086,9.052,.1089],[363,.065,9.631,.1092],[477,.037,10.454,.1103],[669,-.003,11.746,.1131],[863,-.035,12.997,.1168],[1040,-.061,14.032,.1202],[1558,-.124,16.878,.1295],[1826,-.151,18.335,.1352]]
+};
+const LANES=[[3,-1.880794],[15,-1.036433],[50,0],[85,1.036433],[97,1.880794]], LANE_END=1826;
+function kgAt(sex,d,z){
+  const R=WHO_KG[sex];let i=1;while(i<R.length-1&&R[i][0]<d)i++;
+  const a=R[i-1], b=R[i], k=(d-a[0])/(b[0]-a[0]), [L,M,S]=[1,2,3].map(j=>a[j]+(b[j]-a[j])*k);
+  return M*(Math.abs(L)<1e-4?Math.exp(S*z):Math.pow(1+L*S*z,1/L));
+}
+const dayNo=s=>Math.round(Date.parse(s+'T00:00Z')/864e5);
+const kgTxt=v=>String(v).replace('.',',')+' kg';
+function laneTxt(sex,d,kg){
+  const n=LANES.filter(([,z])=>kg>=kgAt(sex,d,z)).length, nm=i=>LANES[i][0]===50?'la médiane':`le ${LANES[i][0]}e percentile`;
+  return n===0?`sous ${nm(0)}`:n===LANES.length?`au-dessus ${nm(4).replace('le ','du ')}`:`entre ${nm(n-1)} et ${nm(n)}`;
+}
 function drawWeight(W){
-  const el=$('#wsvg'), w=el.clientWidth||300, h=170, pl=34, pr=46, pt=14, pb=24;
+  const el=$('#wsvg'), born=baby.birth?dayNo(baby.birth):null, now=born==null?-1:dayNo(dkey(new Date()))-born, sex=WHO_KG[baby.sex]?baby.sex:null;
+  // By age, from birth: only the weighings the standards cover.
+  const A=born==null?[]:W.map(x=>({...x,a:dayNo(x.d)-born})).filter(x=>x.a>=0&&x.a<=LANE_END);
+  const ok=sex&&now>=0&&(A.length||(!W.length&&now<=LANE_END));
+  el.classList.toggle('lanes',!!ok);$('#wFine').hidden=!ok;
+  el.setAttribute('aria-label',ok?`Courbe de poids dans les couloirs des ${sex==='f'?'filles':'garçons'}`:'Courbe de poids');
+  const l=A[A.length-1];
+  $('#wTxt').textContent=ok?(l?`Dernière pesée : ${kgTxt(l.kg)}, ${laneTxt(sex,l.a,l.kg)} des ${sex==='f'?'filles':'garçons'} de cet âge.`:`Couloirs de poids des ${sex==='f'?'filles':'garçons'} : ajoutez une première pesée pour y situer bébé.`)
+    :!sex?'Choisissez Fille ou Garçon pour afficher les couloirs de poids.'
+    :born==null?'Renseignez la date de naissance, plus haut, pour afficher les couloirs de poids.'
+    :now<0?'Les couloirs de poids s\'afficheront dès la naissance.':'Aucune pesée entre la naissance et 5 ans : les couloirs ne s\'appliquent pas.';
+  if(ok)drawLanes(el,A,sex,now);else drawPlain(el,W);
+}
+// The lanes of the age for a girl or a boy, with the baby's own weighings on top.
+function drawLanes(el,A,sex,now){
+  const w=el.clientWidth||300, h=260, pl=30, pr=30, pt=12, pb=24, MO=30.4375;
+  const last=A.length?A[A.length-1].a:0, x1=Math.min(LANE_END,Math.max(2*MO,last*1.15,Math.min(now,last+3*MO||now)*1.08));
+  const ds=[...Array(61)].map((_,i)=>x1*i/60).concat(x1>20?[1,2,3,5,8,12]:[]).sort((a,b)=>a-b);
+  const top=Math.max(kgAt(sex,x1,LANES[4][1]),...A.map(p=>p.kg)), bot=Math.min(...ds.map(d=>kgAt(sex,d,LANES[0][1])),...A.map(p=>p.kg));
+  const st=[1,2,5,10].find(s=>(top-bot)/s<=7)||20, k0=Math.floor(bot/st)*st, k1=top*1.02;
+  const X=d=>+(pl+d/x1*(w-pl-pr)).toFixed(1), Y=k=>+(pt+(1-(k-k0)/(k1-k0))*(h-pt-pb)).toFixed(1);
+  const line=z=>ds.map(d=>`${X(d)},${Y(kgAt(sex,d,z))}`), C='#8B6CF6';
+  let s='';
+  for(let k=k0;k<=k1;k+=st)s+=`<line x1="${pl}" x2="${w-pr}" y1="${Y(k)}" y2="${Y(k)}" stroke="currentColor" opacity=".08"/><text x="${pl-6}" y="${Y(k)+4}" text-anchor="end">${k}</text>`;
+  s+=`<text x="${pl+4}" y="${pt+4}">kg</text>`;
+  const ms=[1,2,3,6,12].find(m=>x1/MO/m<=5)||12;
+  for(let m=0;m*MO<=x1;m+=ms)s+=`<text x="${X(m*MO)}" y="${h-6}" text-anchor="middle">${!m?'0':ms===12?`${m/12} an${m>12?'s':''}`:`${m} mois`}</text>`;
+  LANES.slice(1).forEach(([,z],i)=>{s+=`<path d="M${line(LANES[i][1]).join('L')}L${line(z).reverse().join('L')}Z" fill="${C}" fill-opacity="${i===1||i===2?.2:.1}"/>`});
+  LANES.forEach(([p,z])=>{s+=`<path d="M${line(z).join('L')}" fill="none" stroke="${C}" stroke-opacity="${p===50?.75:.35}" stroke-width="${p===50?1.5:1}"/><text x="${w-pr+5}" y="${Y(kgAt(sex,x1,z))+4}">${p}e</text>`});
+  const P=A.map(p=>[X(p.a),Y(p.kg)]), T='#2F9E8F';
+  if(P.length>1)s+=`<polyline points="${P.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${T}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  s+=P.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="4.5" fill="${T}" stroke="light-dark(#fff,#2A2445)" stroke-width="2"><title>${A[i].d.split('-').reverse().join('/')} : ${kgTxt(A[i].kg)}, ${laneTxt(sex,A[i].a,A[i].kg)}</title></circle>`).join('');
+  if(P.length){const [x,y]=P[P.length-1];s+=`<text class="lbl" x="${Math.min(w-pr-2,Math.max(pl+56,x+4))}" y="${y<pt+24?y+20:y-11}" text-anchor="end">${kgTxt(A[A.length-1].kg)}</text>`}
+  el.innerHTML=s;
+}
+function drawPlain(el,W){
+  const w=el.clientWidth||300, h=170, pl=34, pr=46, pt=14, pb=24;
   if(W.length<1){el.innerHTML=`<text x="${w/2}" y="${h/2}" text-anchor="middle">Ajoutez une première pesée</text>`;return}
   const t=W.map(x=>new Date(x.d).getTime()), k=W.map(x=>x.kg);
   const t0=Math.min(...t), t1=Math.max(...t)+(W.length<2?864e5:0);
