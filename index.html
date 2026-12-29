@@ -330,7 +330,28 @@ details.diag pre{white-space:pre-wrap;word-break:break-all;font-size:11px;max-he
 .composer textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 .send{width:46px;height:46px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;background:light-dark(#1F1A2E,#F3EEFB);color:light-dark(#fff,#1F1A2E)}
 .send:disabled{opacity:.4}
-.menu button{position:relative;width:66px!important}
+.menu button{position:relative;width:min(66px,calc((100vw - 48px)/5))!important}
+/* Shared shopping list */
+.addc{display:flex;gap:8px;margin-bottom:10px}
+.addc input{flex:1;border-radius:25px}
+.addc .send{width:50px;height:50px}
+.sugg{display:flex;gap:7px;overflow-x:auto;margin:0 -16px 16px;padding:2px 16px;scrollbar-width:none}
+.sugg::-webkit-scrollbar{display:none}
+.sugg[hidden]{display:none}
+.sugg .tag{flex:none}
+.shop h2{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:32px;margin:0 0 8px}
+.shop h2 button{padding:6px 8px;margin-right:-8px;font-size:14px;font-weight:700;color:var(--accent)}
+.clist{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.clist li{display:flex;align-items:center;padding-right:4px;border-radius:16px;background:var(--glass2);border:1px solid var(--edge)}
+.clist li.pop{animation:segpop .5s cubic-bezier(.2,.9,.3,1.2) both}
+.clist .ck{flex:1;display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 4px 8px 12px;text-align:left;font-weight:700;line-height:1.25;border-radius:16px}
+.clist .ck>i{width:26px;height:26px;flex:none;border-radius:50%;display:grid;place-items:center;border:2px solid var(--accent2);color:transparent}
+.clist .ck>i svg{width:15px;height:15px;stroke-width:3}
+.clist .ck[aria-checked=true]>i{background:var(--accent);border-color:var(--accent);color:#fff}
+.clist .ck>span{overflow-wrap:anywhere}
+.clist .ck[aria-checked=true]>span{color:var(--muted);text-decoration:line-through}
+.clist .ck small{display:block;font-size:12px;font-weight:600;color:var(--muted)}
+.clist .x{width:44px;height:44px;flex:none}
 .menu .dot{position:absolute;top:8px;right:18px;width:9px;height:9px;border-radius:50%;background:#E5484D;box-shadow:0 0 0 2px light-dark(#fff,#2A2445)}
 .menu .dot[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
@@ -397,6 +418,15 @@ details.diag pre{white-space:pre-wrap;word-break:break-all;font-size:11px;max-he
     <div id="stBody"></div>
     <div class="card rep"><h2>Rapport PDF</h2><p class="sub2">Les deux dernières semaines, avec les notes, à partager avec le pédiatre.</p>
       <button class="btn" id="repBtn">Préparer le rapport</button><p class="msg" id="repMsg"></p></div>
+  </section>
+  <section id="shop" class="view shop" hidden aria-labelledby="shtitle">
+    <div class="shead"><button class="nav-btn vback" aria-label="Retour à l'agenda"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="shtitle">Courses</h1><span></span></div>
+    <form class="addc" id="fShop">
+      <input id="shTxt" maxlength="80" autocomplete="off" enterkeyhint="done" placeholder="Ajouter un article…" aria-label="Article à ajouter">
+      <button class="send" aria-label="Ajouter à la liste"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    </form>
+    <div class="sugg" id="shSugg" role="group" aria-label="Suggestions"></div>
+    <div id="shBody"></div>
   </section>
   <section id="chat" class="view" hidden aria-labelledby="ctitle">
     <div class="shead"><button class="nav-btn vback" aria-label="Retour à l'agenda"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="ctitle">Chat</h1><span></span></div>
@@ -481,6 +511,7 @@ details.diag pre{white-space:pre-wrap;word-break:break-all;font-size:11px;max-he
   <nav class="menu" aria-label="Menu principal">
     <button data-v="Statistiques"><svg class="i" viewBox="0 0 24 24"><path d="M5 20v-8M12 20V5M19 20v-5"/></svg>Stats</button>
     <button data-v="Fiche bébé"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="6.5" r="3"/><path d="M6 11.5l6 2 6-2M12 13.5v3.5M8.5 21l3.5-4 3.5 4"/></svg>Bébé</button>
+    <button data-v="Courses"><svg class="i" viewBox="0 0 24 24"><path d="M4.5 9.5h15l-1.4 9a2 2 0 0 1-2 1.7H7.9a2 2 0 0 1-2-1.7ZM8 9.5l3-6M16 9.5l-3-6M10 13.5v3M14 13.5v3"/></svg>Courses</button>
     <button data-v="Chat"><svg class="i" viewBox="0 0 24 24"><path d="M5 18.5 3.5 21l3.8-1.3A9 9 0 1 0 3 12c0 1.7.5 3.3 1.3 4.7"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg>Chat<i class="dot" id="chatDot" hidden></i></button>
     <button data-v="Réglages"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Réglages</button>
   </nav>
@@ -778,8 +809,10 @@ let fx=null;
 const fxStyle=()=>`--d:-${Math.min(900,Date.now()-fx.t)}ms;`;
 const fxOn=()=>fx&&Date.now()-fx.t<900;
 function snapshot(){history.push({k:dkey(day),v:list().map(e=>({...e}))});if(history.length>30)history.shift()}
-let tt;
+// `undo` is true for the last agenda edit, or a function that reverts something else.
+let tt, undoFn=null;
 function toast(msg,undo=true){
+  undoFn=typeof undo==='function'?undo:null;
   $('#toastMsg').textContent=msg;$('#undo').hidden=!undo;
   $('#toast').classList.remove('hide');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.add('hide'),3800);
 }
@@ -968,18 +1001,19 @@ $('#mode').addEventListener('keydown',e=>{
   setMode(m);$('#mode').querySelector(`[data-m="${m}"]`).focus();
 });
 // Views: agenda (default), stats, baby, settings.
-const VIEWS={'Statistiques':'stats','Fiche bébé':'baby','Chat':'chat','Réglages':'settings'};
+const VIEWS={'Statistiques':'stats','Fiche bébé':'baby','Courses':'shop','Chat':'chat','Réglages':'settings'};
 let cv='agenda';
 function showView(v){
   if(focus)close();
   cv=v;
-  for(const id of ['stats','baby','chat','settings'])$('#'+id).hidden=id!==v;
+  for(const id of ['stats','baby','shop','chat','settings'])$('#'+id).hidden=id!==v;
   $('header').hidden=v!=='agenda';scroller.hidden=v!=='agenda';
   document.querySelectorAll('.menu button').forEach(b=>b.classList.toggle('act',VIEWS[b.dataset.v]===v));
   if(v==='agenda'){render();scrollToNow()}
   if(v==='settings'){fillFamily();fillNotif();renderActs();document.querySelectorAll('#settings .msg').forEach(m=>m.textContent='')}
   if(v==='baby')renderBaby();
   if(v==='stats'){mdFile=null;mdRange=null;renderStats();repFile=null;$('#repBtn').textContent='Préparer le rapport';$('#repMsg').textContent=''}
+  if(v==='shop')renderShop();
   if(v==='chat'){renderChat(true);markRead()}
 }
 // Browser history: the agenda is the base page and any other view sits one step above it,
@@ -997,6 +1031,7 @@ $('#sback').onclick=()=>goView('agenda');
 document.querySelectorAll('.vback').forEach(b=>b.onclick=()=>goView('agenda'));
 document.querySelectorAll('.menu button').forEach(b=>b.onclick=()=>goView(cv===VIEWS[b.dataset.v]?'agenda':VIEWS[b.dataset.v]));
 $('#undo').onclick=()=>{
+  if(undoFn){undoFn();undoFn=null;$('#toast').classList.add('hide');return}
   const h=history.pop();if(!h)return;
   if(focus)close();
   if(h.k===dkey(day))commit(h.k,h.v);
@@ -1023,6 +1058,8 @@ function listenHome(){
   unsubHome=onSnapshot(doc(fs,'households',hid),d=>{
     baby=(d.exists()&&d.data().baby)||{};
     syncActs(d.exists()?d.data():{});
+    syncShop(d.exists()?d.data():{});
+    if(cv==='shop')renderShop();
     if(cv==='settings')renderActs();
     if(focus)renderDial();
     if(cv==='agenda'&&!dragging)render();
@@ -1732,6 +1769,62 @@ function showTip(b){
   t.style.top=(c.querySelector('.bars').offsetTop+8)+'px';c.appendChild(t);const hw=t.offsetWidth/2;t.style.left=Math.max(hw,Math.min(cr.width-hw,r.left-cr.left+r.width/2))+'px';
 }
 
+// ---------- Shared shopping list (household field `courses`: a map id → {t, ok, by, at}) ----------
+// Each article is written through its own field path, so both parents can edit the list at once, even offline.
+const SHOP_MAX=200, SHOP_IDEAS=['Couches','Lingettes','Lait infantile','Sérum physiologique','Liniment','Cotons','Petits pots','Compotes','Céréales infantiles','Crème pour le change','Gel lavant','Eau minérale'];
+let shop=[], shopNames={}, shopFx=null;
+const shopKey=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+function syncShop(data){
+  const m=data.courses&&typeof data.courses==='object'?data.courses:{};
+  shopNames=data.names||{};
+  shop=Object.keys(m).filter(id=>/^[a-z0-9]{4,30}$/.test(id)&&m[id]&&typeof m[id].t==='string'&&m[id].t.trim())
+    .map(id=>({id,t:m[id].t.slice(0,80),ok:!!m[id].ok,by:String(m[id].by||''),at:+m[id].at||0})).sort((a,b)=>a.at-b.at||(a.id<b.id?-1:1));
+}
+// The snapshot listener sees local writes at once: no separate optimistic state is needed.
+function saveShop(patch){
+  const upd={};for(const k in patch)upd['courses.'+k]=patch[k];
+  updateDoc(doc(fs,'households',hid),upd).catch(err=>toast('Enregistrement impossible : '+err.code,false));
+}
+const shopRow=({t,ok,by,at})=>({t,ok,by,at});
+function addShop(v){
+  const t=v.replace(/\s+/g,' ').trim().slice(0,80);if(!t||!hid)return;
+  const same=shop.filter(x=>shopKey(x.t)===shopKey(t)), old=same.find(x=>!x.ok)||same[0];
+  // Already listed: point at it, or put it back on the list if it had been bought.
+  if(old){shopFx={id:old.id,t:Date.now()};if(old.ok)saveShop({[old.id]:{t:old.t,ok:false,by:auth.currentUser.uid,at:Date.now()}});else renderShop();return}
+  if(shop.length>=SHOP_MAX)return toast('La liste est pleine : retire d’abord des articles.',false);
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8).padEnd(6,'0');
+  shopFx={id,t:Date.now()};navigator.vibrate?.(10);
+  saveShop({[id]:{t,ok:false,by:auth.currentUser.uid,at:Date.now()}});
+}
+function delShop(items){
+  const h=hid;if(!items.length)return;
+  saveShop(Object.fromEntries(items.map(x=>[x.id,deleteField()])));
+  toast(items.length>1?`${items.length} articles retirés.`:`«\u00a0${items[0].t}\u00a0» retiré.`,()=>{if(hid===h)saveShop(Object.fromEntries(items.map(x=>[x.id,shopRow(x)])))});
+}
+function renderShop(){
+  const todo=shop.filter(x=>!x.ok), done=shop.filter(x=>x.ok), me=auth.currentUser?.uid, a=document.activeElement;
+  const keep=a&&$('#shBody').contains(a)?(a.dataset.ck?`[data-ck="${a.dataset.ck}"]`:a.dataset.rm?`[data-rm="${a.dataset.rm}"]`:null):null;
+  const row=x=>`<li${shopFx&&shopFx.id===x.id&&Date.now()-shopFx.t<500?' class="pop"':''}><button type="button" class="ck" role="checkbox" aria-checked="${x.ok}" data-ck="${x.id}"><i>${svg('M5 12.5l4.5 4.5L19 7.5')}</i><span>${esc(x.t)}${x.by&&x.by!==me&&!x.ok?`<small>Ajouté par ${esc(shopNames[x.by]||'l’autre parent')}</small>`:''}</span></button><button type="button" class="x" data-rm="${x.id}" aria-label="Retirer ${esc(x.t)}">${svg('M7 7l10 10M17 7 7 17')}</button></li>`;
+  $('#shBody').innerHTML=`<div class="card"><h2>À acheter${todo.length?` (${todo.length})`:''}</h2>${todo.length?`<ul class="clist">${todo.map(row).join('')}</ul>`:`<p class="empty">${done.length?'Tout est acheté.':'La liste est vide. Elle est partagée avec tout le foyer.'}</p>`}</div>`+
+    (done.length?`<div class="card"><h2>Achetés (${done.length})<button type="button" id="shClear">Vider</button></h2><ul class="clist">${done.map(row).join('')}</ul></div>`:'');
+  const have=new Set(todo.map(x=>shopKey(x.t))), ideas=SHOP_IDEAS.filter(t=>!have.has(shopKey(t)));
+  $('#shSugg').hidden=!ideas.length;
+  $('#shSugg').innerHTML=ideas.map(t=>`<button type="button" class="tag" data-add="${t}">+ ${t}</button>`).join('');
+  if(keep)$('#shBody').querySelector(keep)?.focus({preventScroll:true});
+}
+$('#fShop').onsubmit=e=>{e.preventDefault();const i=$('#shTxt');addShop(i.value);i.value='';i.focus()};
+$('#shTxt').addEventListener('focus',()=>app.classList.add('kb'));
+$('#shTxt').addEventListener('blur',()=>app.classList.remove('kb'));
+$('#shSugg').onclick=e=>{const b=e.target.closest('[data-add]');if(b)addShop(b.dataset.add)};
+$('#shBody').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='shClear')return delShop(shop.filter(x=>x.ok));
+  if(b.dataset.rm)return delShop(shop.filter(x=>x.id===b.dataset.rm));
+  const x=shop.find(y=>y.id===b.dataset.ck);if(!x)return;
+  shopFx={id:x.id,t:Date.now()};navigator.vibrate?.(10);
+  saveShop({[x.id]:{...shopRow(x),ok:!x.ok}});
+};
+
 // ---------- Household chat (households/{hid}/messages) ----------
 let msgs=[], unsubChat=null;
 const READ_KEY=()=>'agenda-chat-read-'+hid;
@@ -1908,7 +2001,7 @@ form('#fDel',async()=>{
   }catch(e){say('#mDel',accErr(e))}
 });
 $('#copyCode').onclick=async()=>{const b=$('#copyCode');try{await navigator.clipboard.writeText(hid);b.textContent='Copié ✓'}catch(e){b.textContent='Sélectionne le code'}setTimeout(()=>b.textContent='Copier',1800)};
-$('#logout').onclick=async()=>{await pushOff(true);if(unsub)unsub();unsub=null;if(unsubHome)unsubHome();unsubHome=null;baby={};if(unsubChat)unsubChat();unsubChat=null;msgs=[];hid=null;for(const k in cache)delete cache[k];history.length=0;showSettings(false);await signOut(auth)};
+$('#logout').onclick=async()=>{await pushOff(true);if(unsub)unsub();unsub=null;if(unsubHome)unsubHome();unsubHome=null;baby={};syncShop({});if(unsubChat)unsubChat();unsubChat=null;msgs=[];hid=null;for(const k in cache)delete cache[k];history.length=0;showSettings(false);await signOut(auth)};
 
 onAuthStateChanged(auth,async user=>{
   diag('auth '+(user?'user '+user.uid.slice(0,6):'none'));
